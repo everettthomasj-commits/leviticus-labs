@@ -18,6 +18,7 @@ Then, in the app: **project name (top) → Settings → Models** and paste an **
 
 - **Instant window:** stays loaded in the background; X hides it, the tray icon has Quit.
 - **Models:** one best model per lab (Kimi, DeepSeek, Qwen, GLM, Opus, GPT, Fable, Gemini, Grok, Mistral, Muse, OpenRouter Auto), cheapest-first.
+- **Two agents, like Claude and Claude Code:** pick **General** (everyday assistant: research, writing, planning) or **Standard** (coding) from the mode button under the chat box.
 - **Modes like Claude Code:** Plan mode, Accept edits, Bypass permissions. `/plan`, `/compact`, `/clear`.
 - **Your Claude Code skills,** if you have any, show up in the `/` menu.
 - **What it builds opens in your browser**, and servers it starts keep running across restarts.

@@ -90,6 +90,15 @@ changed="$changed$(docker exec "$C" sh -c "
     '      workspace-write: { sandbox: workspace-write, approval: ask, name: Accept edits, description: \"Edits files in the workspace on its own; asks before touching anything outside it.\" }' \
     '      danger-full-access: { sandbox: danger-full-access, approval: never, name: Bypass permissions, description: \"Does anything inside its container without asking.\" }'     '    defaultPreset: workspace-write' >> $P; echo modes; }")"
 
+# A General mode beside the coding one (Claude vs Claude Code): Harness's own Standard preset, same tools and
+# skills, with a general-assistant persona. Built from the installed standard preset so it follows Harness updates.
+changed="$changed$(docker exec "$C" sh -c "
+  grep -q 'id: preset-general' $P || { sed -e 's/id: preset-standard/id: preset-general/' \
+    -e 's/^        id: standard\$/        id: general\n        name: General\n        description: \"Everyday assistant like Claude. Research, writing, planning, analysis, questions; still uses code and skills when it helps.\"/' \
+    -e 's/^        order: 1\$/        order: 0/' \
+    -e 's/prefix: You are a coding agent powered by the {{model}} model./prefix: \"You are a general assistant powered by the {{model}} model, like Claude in the Claude app. Help with anything: research, writing, planning, analysis, decisions, learning and everyday questions. Answer directly and plainly; search the web when facts may be recent; use files, code and skills only when they genuinely help.\"/' \
+    \$(dirname $D)/../dsh-web-app/presets/standard.patch.yml >> $P; echo general-mode; }")"
+
 # Version the open window and the launcher compare (git tree id from the launcher, else a content hash).
 rev=${1:-$(cat skin.css page.js AGENTS.md | md5sum | cut -c1-12)}
 docker exec "$C" sh -c "echo $rev > $D/skin-rev"
