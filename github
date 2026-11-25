@@ -1,0 +1,34 @@
+#!/bin/sh
+# github: the user's GitHub, done by their PC (the key never enters this container; blocked repos are refused there).
+#   github list               their repos you may use
+#   github clone <repo>       copy one of them into /workspace/<repo>
+#   github push [folder]      push a project folder (default: here); the first push creates a private repo named after it
+# Requests go through /workspace/.github-requests; watch.ps1 on the laptop answers in /workspace/.github-results.
+set -e
+Q=/workspace/.github-requests
+R=/workspace/.github-results
+mkdir -p "$Q" "$R"
+id="$(date +%s)-$$"
+case "$1" in
+  list) req="list" ;;
+  clone)
+    [ -n "$2" ] || { echo "usage: github clone <repo>" >&2; exit 2; }
+    req="clone $2" ;;
+  push)
+    dir=$(cd "${2:-.}" && pwd -P)
+    case "$dir" in /workspace/?*) ;; *) echo "github: only project folders inside /workspace can be pushed" >&2; exit 2 ;; esac
+    git -C "$dir" rev-parse --git-dir >/dev/null 2>&1 || { echo "github: $dir is not a git repo yet: run git init, commit, then push" >&2; exit 2; }
+    req="push ${dir#/workspace/}" ;;
+  *) sed -n '2,5p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac
+printf '%s\n' "$req" > "$Q/$id.tmp" && mv "$Q/$id.tmp" "$Q/$id.req"
+i=0
+while [ ! -f "$R/$id.done" ]; do
+  i=$((i + 1))
+  [ "$i" -gt 360 ] && { echo "github: no answer from the PC after 3 minutes (is Leviticus Labs running?)" >&2; exit 1; }
+  sleep 0.5
+done
+cat "$R/$id.out" 2>/dev/null
+code=$(cat "$R/$id.done")
+rm -f "$R/$id.out" "$R/$id.done"
+exit "$code"

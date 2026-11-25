@@ -1,0 +1,37 @@
+#!/bin/sh
+# keep-running: servers that outlive the chat and come back after every Leviticus Labs restart.
+#   keep-running <name> "<command>"   run <command> from the current folder, detached; remember it
+#   keep-running --stop <name>        stop it and forget it
+#   keep-running --list               what is remembered, and whether it is running
+#   keep-running --start-all          start everything remembered (the container runs this on boot)
+# Each server's start script, pid and log live in /workspace/.servers (the laptop's dsh-workspace\.servers).
+set -e
+D=/workspace/.servers
+mkdir -p "$D"
+
+alive() { [ -f "$D/$1.pid" ] && kill -0 "$(cat "$D/$1.pid")" 2>/dev/null; }
+stop() { alive "$1" && kill -- -"$(cat "$D/$1.pid")" 2>/dev/null || true; rm -f "$D/$1.pid"; }
+start() {
+  stop "$1"
+  # setsid: own process group, so it is not killed with the chat that started it, and --stop can end its children
+  setsid sh "$D/$1.sh" >> "$D/$1.log" 2>&1 < /dev/null &
+  echo $! > "$D/$1.pid"
+}
+
+case "$1" in
+  --start-all) for f in "$D"/*.sh; do [ -e "$f" ] && start "$(basename "$f" .sh)"; done; exit 0 ;;
+  --stop) stop "$2"; rm -f "$D/$2.sh"; echo "Stopped and forgot $2"; exit 0 ;;
+  --list) for f in "$D"/*.sh; do [ -e "$f" ] || continue; n=$(basename "$f" .sh)
+            if alive "$n"; then s=running; else s=stopped; fi; echo "$n ($s): $(tail -n 1 "$f")"; done; exit 0 ;;
+  ""|-*) sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+esac
+
+name=$1; shift
+[ -n "$*" ] || { echo "keep-running: give the command to run, e.g. keep-running site \"node server.js 5100\"" >&2; exit 1; }
+case "$name" in *[!A-Za-z0-9_-]*) echo "keep-running: name may use letters, digits, - and _ only" >&2; exit 1 ;; esac
+dir=$(pwd | sed "s/'/'\\\\''/g")
+printf "cd '%s'\nexec %s\n" "$dir" "$*" > "$D/$name.sh"
+start "$name"
+sleep 1
+if alive "$name"; then echo "Running $name (log: $D/$name.log). It restarts automatically with Leviticus Labs."
+else echo "keep-running: $name exited straight away. Last log lines:" >&2; tail -n 15 "$D/$name.log" >&2; exit 1; fi

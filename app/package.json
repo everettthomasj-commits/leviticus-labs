@@ -1,0 +1,9 @@
+{
+  "name": "leviticus-labs",
+  "private": true,
+  "description": "Leviticus Labs desktop window (Electron, like VS Code) around DeepSeek Harness",
+  "main": "main.js",
+  "dependencies": {
+    "electron": "45.5.0"
+  }
+}

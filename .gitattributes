@@ -1,0 +1,10 @@
+# These run under Linux/sh (in the container or Git sh): keep LF even with core.autocrlf.
+*.sh text eol=lf
+open-in-chrome text eol=lf
+AGENTS.md text eol=lf
+keep-running text eol=lf
+sw.js text eol=lf
+app/main.js text eol=lf
+github text eol=lf
+skills/** text eol=lf
+setup.ps1 text eol=crlf

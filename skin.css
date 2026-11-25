@@ -1,0 +1,194 @@
+/* Leviticus Labs (working name): DeepSeek Harness 0.2.2-rc.5 in the Morning Report look.
+   Black ground, glass cards, Poppins with Source Serif italic accents, white pill buttons.
+   Harness paints everything from two colour scales (a grey and a blue); swapping them re-colours every screen.
+   `html body` outranks Harness's `body` rules whatever order the sheets load in; dark mode re-declares
+   the scales on body[data-ds-dark-theme], so both selectors are listed.
+   Hashed class names (uV2eYG_, hHd-Xa_) are matched by their readable part and hold for the pinned version. */
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@1,8..60,400;1,8..60,500&family=Geist+Mono:wght@400;500&display=swap');
+
+html body, html body[data-ds-dark-theme] {
+  /* zinc greys from white (light end) to Morning Report's black canvas (dark end) */
+  --dsw-static-neutral-bluish-00: #FFFFFF;
+  --dsw-static-neutral-bluish-50: #FAFAFA;
+  --dsw-static-neutral-bluish-55: #F7F7F8;
+  --dsw-static-neutral-bluish-60: #F4F4F5;
+  --dsw-static-neutral-bluish-75: #F0F0F1;
+  --dsw-static-neutral-bluish-90: #ECECEE;
+  --dsw-static-neutral-bluish-100: #E4E4E7;
+  --dsw-static-neutral-bluish-150: #DDDDE1;
+  --dsw-static-neutral-bluish-200: #D4D4D8;
+  --dsw-static-neutral-bluish-300: #D4D4D8;
+  --dsw-static-neutral-bluish-310: #BDBDC3;
+  --dsw-static-neutral-bluish-400: #A1A1AA;
+  --dsw-static-neutral-bluish-500: #8A8A93;
+  --dsw-static-neutral-bluish-600: #71717A;
+  --dsw-static-neutral-bluish-700: #52525B;
+  --dsw-static-neutral-bluish-750: #3F3F46;
+  --dsw-static-neutral-bluish-800: #1C1C1F;
+  --dsw-static-neutral-bluish-850: #141416;
+  --dsw-static-neutral-bluish-875: #050505;
+  --dsw-static-neutral-bluish-900: #0E0E10;
+  --dsw-static-neutral-bluish-950: #000000;
+  --dsw-static-neutral-bluish-1000: #000000;
+
+  /* Morning Report's accent is plain white (black in light mode), not a colour */
+  --dsw-static-deepseek-50: #F4F4F5;
+  --dsw-static-deepseek-100: #E4E4E7;
+  --dsw-static-deepseek-200: #D4D4D8;
+  --dsw-static-deepseek-300: #E4E4E7;
+  --dsw-static-deepseek-400: #FFFFFF;
+  --dsw-static-deepseek-450: #FFFFFF;
+  --dsw-static-deepseek-500: #18181B;
+  --dsw-static-deepseek-600: #27272A;
+  --dsw-static-deepseek-700-delete: #3F3F46;
+  --dsw-static-deepseek-800: #27272A;
+  --dsw-static-deepseek-900: #1C1C1F;
+
+  --dsh-font-family-text-default: 'Poppins', system-ui, 'Segoe UI', sans-serif;
+  --dsh-font-family-code-default: 'Geist Mono', ui-monospace, Consolas, monospace;
+  --lv-serif: 'Source Serif 4', Georgia, serif;
+  --lv-glass: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.015));
+  --lv-glass-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.14), 0 20px 50px -30px rgba(0, 0, 0, 0.9);
+}
+/* white fills carry black ink in dark mode */
+html body[data-ds-dark-theme] { --dsw-alias-label-on-color: #000000; }
+
+/* ---------- brand: the square mark (mark.png, from logo.mjs) + wordmark ---------- */
+[data-slot="sidebar.brand.mark"] > svg,
+[data-slot="sidebar.brand.name"] > svg,
+[data-slot="conversation.hero.brand.mark"] > svg { display: none; }
+[class*="_brandMark"]::before, [class*="_fishHitbox"]::before {
+  content: ''; display: inline-block; vertical-align: middle;
+  width: 22px; height: 22px; background: url(./leviticus-mark.png) center / contain no-repeat;
+}
+[class*="_brandName"]::before { content: 'Leviticus '; font: 600 18px/1 'Poppins', sans-serif; letter-spacing: -0.03em; color: var(--dsw-alias-label-primary); }
+[class*="_brandName"]::after { content: 'Labs'; font: italic 400 19px/1 var(--lv-serif); color: #d4d4d8; }
+[class*="_brandName"] { white-space: nowrap; }
+
+/* ---------- welcome: "What are we *building* today?" ---------- */
+[class*="_fishHitbox"]::before { width: 38px; height: 38px; }
+[class*="_titleGroup"] > span:first-child { font-size: 0; }
+[class*="_titleGroup"] > span:first-child::before { content: 'What are we '; font: 400 40px/1.1 'Poppins', sans-serif; letter-spacing: -0.035em; color: var(--dsw-alias-label-primary); }
+[class*="_titleGroup"] > span:first-child::after { content: 'building today?'; font: italic 400 42px/1.1 var(--lv-serif); letter-spacing: -0.02em; color: #d4d4d8; }
+[class*="_previewBadge"] { display: none; }
+
+/* ---------- glass composer, white pill buttons ---------- */
+body[data-ds-dark-theme] [class*="uV2eYG_card"] {
+  background: var(--lv-glass); box-shadow: var(--lv-glass-shadow);
+  border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 24px;
+}
+body[data-ds-dark-theme] [class*="uV2eYG_primary"] { background: #fff; color: #000; }
+[class*="hHd-Xa_newSession"]:is(button) { border-radius: 999px; }
+body[data-ds-dark-theme] [class*="hHd-Xa_newSession"]:is(button) { background: #fff; color: #000; border-color: #fff; }
+
+/* ---------- VS Code-style top bar (page.js) ----------
+   In the installed app with the title bar hidden (window-controls overlay), the bar fills the title-bar
+   strip beside Windows' own buttons; otherwise it is a slim 36px bar at the top of the page. */
+:root { --lv-bar-h: env(titlebar-area-height, 36px); }
+#root { position: fixed; inset: var(--lv-bar-h) 0 0 0; height: auto !important; }
+[class*="pI_x6G_frame"] { height: 100% !important; } /* Harness sizes it to the whole window */
+#lv-bar {
+  position: fixed; z-index: 2147483000; top: 0;
+  left: env(titlebar-area-x, 0); width: env(titlebar-area-width, 100%); height: var(--lv-bar-h);
+  display: flex; align-items: center; padding: 0 12px; box-sizing: border-box;
+  background: #000; border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  -webkit-app-region: drag; app-region: drag; user-select: none;
+}
+#lv-logo {
+  width: 18px; height: 18px; flex: none; background: url(./leviticus-mark.png) center / contain no-repeat;
+}
+#lv-project {
+  position: fixed; top: calc((var(--lv-bar-h) - 24px) / 2); left: 50%; transform: translateX(-50%);
+  height: 24px; min-width: 240px; max-width: 40vw; padding: 0 12px;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  font: 500 12.5px/1 'Poppins', system-ui, sans-serif; color: #d4d4d8;
+  background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 7px;
+  cursor: pointer; -webkit-app-region: no-drag; app-region: no-drag;
+}
+#lv-project:hover, #lv-project[aria-expanded="true"] { background: rgba(255, 255, 255, 0.1); color: #fff; }
+#lv-project-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lv-caret { width: 6px; height: 6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); opacity: 0.7; }
+#lv-menu {
+  position: fixed; z-index: 2147483001; top: calc(var(--lv-bar-h) + 4px); left: 50%; transform: translateX(-50%);
+  width: min(440px, 90vw); max-height: 70vh; overflow: auto; padding: 6px;
+  background: #0e0e10; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 12px;
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.06), 0 24px 60px -20px rgba(0, 0, 0, 0.9);
+  font: 400 13px/1.3 'Poppins', system-ui, sans-serif; -webkit-app-region: no-drag; app-region: no-drag;
+}
+#lv-menu[hidden] { display: none; }
+.lv-heading { padding: 6px 10px 4px; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: #71717a; }
+.lv-project { display: flex; align-items: center; margin-top: 4px; }
+.lv-item {
+  display: block; width: 100%; text-align: left; padding: 7px 10px; border: 0; border-radius: 8px;
+  background: none; color: #d4d4d8; font: inherit; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.lv-item:hover, .lv-item:focus-visible { background: rgba(255, 255, 255, 0.07); color: #fff; outline: none; }
+.lv-project-name { font-weight: 500; color: #fff; }
+.lv-current .lv-project-name::after { content: '  · current'; color: #71717a; font-weight: 400; }
+.lv-new { width: auto; flex: none; padding: 7px 11px; color: #a1a1aa; }
+.lv-chat { padding-left: 26px; color: #a1a1aa; }
+.lv-open { color: #fff; background: rgba(255, 255, 255, 0.04); }
+.lv-sep { height: 1px; margin: 6px 4px; background: rgba(255, 255, 255, 0.08); }
+
+/* Everything that was in the sidebar now lives in the project menu. The sidebar stays mounted (hidden):
+   the menu reads its rows and clicks them. */
+[class*="pI_x6G_sidebarCol"] { display: none !important; }
+/* Harness writes the sidebar's 280px column inline; let the main column take that space too. */
+[class*="pI_x6G_centerCol"] { grid-column: 1 / -1 !important; grid-row: 1 !important; }
+/* Chat / Trajectory tab strip under a chat's title: hidden; the project menu offers the other view. */
+[class*="wSkVaW_tabs"] { display: none !important; }
+/* Chat width: Harness caps messages at 920px (too narrow); 1400 filled the screen. Its --dsh-chat-user-width
+   hook overrides the cap; the composer follows. */
+html body { --dsh-chat-user-width: min(calc(100% - 64px), 1120px); }
+/* Right side panel and its button: hidden for now. */
+[data-sidebar-right-expand], [class*="pI_x6G_rightbarCol"] { display: none !important; }
+/* Chat "⋯" actions in the project menu (page.js) */
+.lv-chatrow { display: flex; align-items: center; }
+.lv-dots { width: auto; flex: none; padding: 5px 10px; color: #71717a; letter-spacing: 1px; }
+.lv-delete[hidden] { display: none; } /* .lv-item sets display, which would override [hidden] */
+/* Delete reads as a red action attached to its chat: with ⋯ open, the chat row and Delete form one red-outlined
+   block of two equal rows (chat on top, Delete under it); Delete goes solid red once armed. */
+.lv-chatline:has(.lv-delete:not([hidden])) .lv-chatrow {
+  border: 1px solid rgba(239, 68, 68, 0.4); border-bottom: 0; border-radius: 8px 8px 0 0; background: rgba(239, 68, 68, 0.05);
+}
+.lv-item.lv-delete {
+  width: 100%; margin: 0 0 4px; padding: 7px 10px 7px 26px;
+  color: #f87171; background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.4); border-radius: 0 0 8px 8px;
+  font-weight: 500;
+}
+.lv-item.lv-delete::before { content: '✕  '; }
+.lv-item.lv-delete:hover, .lv-item.lv-delete:focus-visible { background: rgba(239, 68, 68, 0.2); color: #fecaca; }
+.lv-item.lv-delete.lv-armed { background: #dc2626; border-color: #ef4444; color: #fff; }
+/* Model picker: one list, no provider headings ("DeepSeek", "openrouter"). Order = the escalation ladder in
+   AGENTS.md: cheap Chinese models first (Kimi is the default), then the frontier ones, then the rest. */
+[role="menu"][aria-label="Model"] { display: flex; flex-direction: column; }
+[role="menu"][aria-label="Model"] > section { display: contents; }
+[role="menu"][aria-label="Model"] :is([data-menu-group-heading], [data-menu-group-start]) { display: none; }
+[role="menu"][aria-label="Model"] [role="menuitemradio"]:has([data-model-id="moonshotai/kimi-k3.1-pro"]) { order: -9; }
+[role="menu"][aria-label="Model"] [role="menuitemradio"]:has([data-model-id="deepseek-flash"]) { order: -8; }
+[role="menu"][aria-label="Model"] [role="menuitemradio"]:has([data-model-id="deepseek-v4-pro"]) { order: -7; }
+[role="menu"][aria-label="Model"] [role="menuitemradio"]:has([data-model-id="qwen/qwen4-max"]) { order: -6; }
+[role="menu"][aria-label="Model"] [role="menuitemradio"]:has([data-model-id="z-ai/glm-5.3-prime"]) { order: -5; }
+[role="menu"][aria-label="Model"] [role="menuitemradio"]:has([data-model-id="anthropic/claude-opus-5.5"]) { order: -4; }
+[role="menu"][aria-label="Model"] [role="menuitemradio"]:has([data-model-id="openai/gpt-6.2-astra"]) { order: -3; }
+[role="menu"][aria-label="Model"] [role="menuitemradio"]:has([data-model-id="anthropic/claude-fable-5.2"]) { order: -2; }
+/* No reasoning-effort control: the label beside the model name, and the Effort row (page.js marks it hidden). */
+[class*="_7KE1Ra_triggerEffort"], [role="menuitem"][hidden] { display: none !important; }
+/* The model as a VS Code-style capsule: just the name; click it for Model and Effort. */
+button[class*="_7KE1Ra_trigger"] {
+  border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 999px; padding: 3px 10px 3px 12px;
+  background: rgba(255, 255, 255, 0.04);
+}
+button[class*="_7KE1Ra_trigger"]:hover, button[class*="_7KE1Ra_trigger"][aria-expanded="true"] { background: rgba(255, 255, 255, 0.09); border-color: rgba(255, 255, 255, 0.24); }
+/* No stats: the token / speed / cache line under the message box, and "Usage … tok · time" after each reply. */
+[data-slot="conversation.composer.dock"], [class*="xzv4MW_endInfo"] { display: none !important; }
+/* Context meter: just the circle (how full the conversation is), no percentage, sitting right of the "+".
+   It lives in a strip under the message box, so it is pinned onto the box's bottom row: the box is centred at
+   the chat width (--dsh-chat-user-width + 32px), the "+" sits 9px in and is 28px wide. */
+[class*="JObwrW_trigger"] > span { display: none; }
+[class*="uV2eYG_root"]:has([class*="JObwrW_root"]) { position: relative; }
+[class*="uV2eYG_root"]:has([class*="JObwrW_root"]) [class*="uV2eYG_add"] { margin-right: 30px; }
+[class*="uV2eYG_dock"]:has([class*="JObwrW_root"]) {
+  position: absolute; bottom: 17px; z-index: 1;
+  left: calc(50% - (min(100% - 64px, 1120px) + 32px) / 2 + 9px + 28px + 4px);
+}

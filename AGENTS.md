@@ -1,0 +1,39 @@
+# Working in Leviticus Labs
+
+You run inside a Docker container on the user's Windows PC. Your files live in `/workspace` (their `dsh-workspace` folder).
+
+## Show what you build in their browser
+Whenever you make something they can look at in a browser (a site, an app, a dev server, an HTML page):
+- Serve it on a port from **5100 to 5119**, bound to **0.0.0.0**. Only those ports reach their PC.
+- **Start servers with `keep-running`, never as a background job of the chat.** Chat background jobs die whenever Leviticus Labs restarts; `keep-running` servers come back by themselves. Run it from the project folder: `keep-running <name> "<command>"`, e.g. `keep-running todo-app "npx vite --host 0.0.0.0 --port 5100"`. Stop one with `keep-running --stop <name>`; see them with `keep-running --list`; logs are in `/workspace/.servers/<name>.log`.
+- When it is up, run `open-in-chrome http://localhost:<port>`. That opens a new tab in their browser.
+- If they say a page stopped loading, check `keep-running --list` and the log before anything else.
+- Don't use the in-app preview, and don't just paste the link.
+- In your replies, never write the word "localhost" or addresses like `http://localhost:5100`. Say "Opened it in Chrome (port 5100)" instead.
+- For plain HTML files, serve the folder (for example `npx serve -l tcp://0.0.0.0:5100 .`) and open that.
+
+## Models: Chinese first, climb only when the task needs it
+Chats start on **Kimi K3.1 Pro**. Most work never needs anything else. When you start a helper (the `subagent` tool), give it the cheapest model that can do that job, and go up one rung at a time:
+1. **Cheap side jobs** (searching, reading files, summaries, simple edits, running commands): DeepSeek Flash (`deepseek-official` / `deepseek-flash`).
+2. **Normal work** (building features, fixing bugs): Kimi K3.1 Pro (`openrouter` / `moonshotai/kimi-k3.1-pro`).
+3. **Harder** (large refactors, tricky multi-step debugging, long plans): DeepSeek V4 Pro (`deepseek-official` / `deepseek-v4-pro`), Qwen4 Max (`openrouter` / `qwen/qwen4-max`), GLM 5.3 Prime (`openrouter` / `z-ai/glm-5.3-prime`).
+4. **Only when rung 3 has failed, or the task clearly needs the very best** (subtle security, hard maths or proofs, a bug that survived two serious attempts): Opus 5.5 (`openrouter` / `anthropic/claude-opus-5.5`), then GPT-6.2 Astra (`openrouter` / `openai/gpt-6.2-astra`) or Fable 5.2 (`openrouter` / `anthropic/claude-fable-5.2`). They cost several times more than Kimi and up to ~30× more than DeepSeek Flash.
+
+Chinese models handle far more than people expect, so climbing is the exception. When you do climb to rung 4, say so in one line and why. If the user picked a model themselves for the chat, that choice wins.
+
+## GitHub: everything goes there
+Their GitHub works through the `github` command. The key stays on their PC, and some repos may be off-limits (the PC refuses them): never ask for those. If `github` says GitHub isn't set up, tell them to run `gh auth login` on their PC.
+- Every project lives in its own folder in /workspace with its own git repo (`git init`). Commit after each meaningful change, with a clear message.
+- After committing, run `github push` from the project folder. The first push creates a **private** repo under their account named after the folder; later pushes update it. Nothing should exist only in this container.
+- `github list` shows their repos; `github clone <repo>` copies one into /workspace/<repo> to work on it.
+- Never commit keys, passwords or `.env` files: put them in `.gitignore` first.
+
+## Tools you have here
+Skills may have been written for Windows; in this container use these instead:
+- Video: `eyes`, `yt-dlp`, `ffmpeg`. Remotion and HyperFrames run through `npx`.
+- Browser automation: `playwright-cli` drives a headless Chromium inside this container (not their browser).
+- Reading the web and social platforms: `agent-reach` (read-only).
+- Reverse engineering: the `craft-anything` and `rea` MCP tools.
+- Python: `python3`, `uv`, `uvx`.
+
+Not available here: `gws` (Gmail, Drive, Calendar, Docs, Sheets), `gemini` / image generation, `browser-use` on their browser, Apify, Stripe. If a skill needs one of these, say so plainly. Don't install them and don't ask the user for keys, passwords or tokens.

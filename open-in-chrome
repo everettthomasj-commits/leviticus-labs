@@ -1,0 +1,12 @@
+#!/bin/sh
+# Asks the laptop to open a localhost link in a new Chrome tab: the launcher's watcher reads
+# /workspace/.open-in-chrome (dsh-workspace on the PC). Also set as $BROWSER,
+# so tools that open a browser themselves (vite --open, etc.) land in Chrome too.
+for u in "$@"; do
+  # the container's own addresses mean localhost on the laptop (ports 5100-5119 are published)
+  u=$(printf '%s' "$u" | sed -E 's#//(0\.0\.0\.0|127\.0\.0\.1|172\.[0-9.]+)#//localhost#')
+  case "$u" in
+    http://localhost:*|https://localhost:*) printf '%s\n' "$u" >> /workspace/.open-in-chrome ;;
+    *) echo "open-in-chrome: only localhost links can be opened: $u" >&2; exit 1 ;;
+  esac
+done
