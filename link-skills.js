@@ -15,6 +15,13 @@ const links = new Map(); // link name -> target dir
 const subdirs = d => { try { return fs.readdirSync(d).map(x => path.join(d, x)).filter(has); } catch { return []; } };
 
 for (const d of subdirs('/claude/skills')) links.set('claude--' + path.basename(d), d);
+// Skills synced from claude.ai (docx, pdf, deep-research, your own…) sit one level deeper: skills/synced/<account>/<skill>.
+const ls = d => { try { return fs.readdirSync(d); } catch { return []; } };
+for (const acct of ls('/claude/skills/synced'))
+  for (const d of subdirs(path.join('/claude/skills/synced', acct))) {
+    const name = 'claude--' + path.basename(d);
+    if (!links.has(name)) links.set(name, d); // a same-named local skill wins
+  }
 
 let plugins = {};
 try { plugins = JSON.parse(fs.readFileSync('/claude/plugins/installed_plugins.json', 'utf8')).plugins; } catch {}
@@ -26,6 +33,8 @@ for (const [id, installs] of Object.entries(plugins)) {
   const name = id.split('@')[0];
   if (has(root)) links.set(`claude--${name}`, root); // a plugin that is one skill (SKILL.md at its root)
   for (const d of subdirs(path.join(root, 'skills'))) links.set(`claude--${name}--${path.basename(d)}`, d);
+  // Some plugins keep extra agent skills in .agents/skills (e.g. HyperFrames' captions-overlay, motion-doctrine).
+  for (const d of subdirs(path.join(root, '.agents', 'skills'))) links.set(`claude--${name}--${path.basename(d)}`, d);
 }
 
 for (const [name, target] of links) fs.symlinkSync(target, path.join(out, name), 'dir');
