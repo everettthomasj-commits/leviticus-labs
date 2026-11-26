@@ -25,7 +25,27 @@ export function withRouting(body) {
   return { ...body, plugins: [...plugins, { id: 'auto-router', allowed_models: ALLOWED, cost_tier: COST_TIER }] };
 }
 
+// OpenRouter refuses with 403 when a spending guardrail is hit, which Harness labels "API key is invalid".
+// Returns plain wording for that refusal (shown as-is by Harness when sent as 402), or null for any other 403.
+export function budgetMessage(text, now = Date.now()) {
+  let e;
+  try { const j = JSON.parse(text); e = j.error || j; } catch { return null; }
+  const meta = e?.metadata || {};
+  if (!/budget/i.test(`${meta.limit_source} ${e?.message}`)) return null;
+  const used = meta.spend_usd != null && meta.limit_usd != null ? ` ($${(+meta.spend_usd).toFixed(2)} of $${(+meta.limit_usd).toFixed(2)} used)` : '';
+  const mins = Math.max(0, Math.round((Date.parse(meta.resets_at) - now) / 60000));
+  const resets = Number.isFinite(mins) ? ` It resets in ${Math.floor(mins / 60)}h ${mins % 60}m.` : '';
+  const daily = /daily/i.test(e?.message) ? 'Daily spending' : 'Spending';
+  return `${daily} cap reached on OpenRouter${used}.${resets} Raise the cap in your OpenRouter settings to keep going now.`;
+}
+
 if (process.argv.includes('--check')) {
+  const sample = JSON.stringify({ error: { message: 'Budget limit exceeded (daily limit). Contact your org admin.', code: 403,
+    metadata: { limit_source: 'openrouter_guardrail_budget', limit_usd: 1, spend_usd: 1.1218, resets_at: '2026-11-27T00:00:00.000Z' } } });
+  assert.equal(budgetMessage(sample, Date.parse('2026-11-26T20:30:00Z')),
+    'Daily spending cap reached on OpenRouter ($1.12 of $1.00 used). It resets in 3h 30m. Raise the cap in your OpenRouter settings to keep going now.');
+  assert.equal(budgetMessage('{"error":{"message":"User not found.","code":401}}'), null);
+  assert.equal(budgetMessage('not json'), null);
   assert.deepEqual(withRouting({ x: 1 }), { x: 1 });
   assert.deepEqual(withRouting({ model: 'moonshotai/kimi-k3.1-pro' }), { model: 'moonshotai/kimi-k3.1-pro', provider: { sort: 'price' } });
   assert.deepEqual(withRouting({ model: 'a/b', provider: { sort: 'latency' } }).provider, { sort: 'latency' });
@@ -54,7 +74,15 @@ http.createServer(async (req, res) => {
       method: req.method, headers, signal: abort.signal,
       body: ['GET', 'HEAD'].includes(req.method) ? undefined : body,
     });
-    res.writeHead(up.status, Object.fromEntries([...up.headers].filter(([k]) => !DROP_RES.includes(k))));
+    const upHeaders = Object.fromEntries([...up.headers].filter(([k]) => !DROP_RES.includes(k)));
+    if (up.status === 403) {
+      const text = await up.text();
+      const msg = budgetMessage(text);
+      if (msg) { res.writeHead(402, { 'content-type': 'text/plain' }); res.end(msg); } // plain text: shown without JSON wrapping
+      else { res.writeHead(403, upHeaders); res.end(text); }
+      return;
+    }
+    res.writeHead(up.status, upHeaders);
     if (up.body) for await (const c of up.body) res.write(c);
     res.end();
   } catch (e) {
