@@ -16,7 +16,7 @@ const ALLOWED = [
   'openai/gpt-6.2-astra',
   'anthropic/claude-fable-5.2',
 ];
-const COST_TIER = 'medium'; // low = cheapest that works, medium = balance, high = most capable
+const COST_TIER = 'low'; // low = cheapest that works, medium = balance, high = most capable
 const PORT = 5199;
 
 export function withRouting(body) {

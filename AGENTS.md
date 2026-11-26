@@ -33,7 +33,7 @@ Skills may have been written for Windows; in this container use these instead:
 - Video: `eyes`, `yt-dlp`, `ffmpeg`. Remotion and HyperFrames run through `npx`.
 - Browser automation: `playwright-cli` drives a headless Chromium inside this container (not their browser).
 - Reading the web and social platforms: `agent-reach` (read-only).
-- Reverse engineering: the `craft-anything` and `rea` MCP tools.
+- Reverse engineering: `craft-anything` and `rea` are installed but switched off (their tool lists are huge). If a task needs them, ask the user to add them in Settings > MCP (command `rea` or `craft-anything`, args `mcp`).
 - Python: `python3`, `uv`, `uvx`.
 
 Not available here: `gws` (Gmail, Drive, Calendar, Docs, Sheets), `gemini` / image generation, `browser-use` on their browser, Apify, Stripe. If a skill needs one of these, say so plainly. Don't install them and don't ask the user for keys, passwords or tokens.

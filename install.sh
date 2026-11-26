@@ -56,10 +56,10 @@ changed="$changed$(docker exec "$C" sh -c "
   grep -q 'id: workspace-controller' $P || { printf '%s\n' '- id: workspace-controller' '  name: \"@deepseek-ai/dsh-api-workspace-controller\"' '  config:' '    documentsDirectory: /workspace' >> $P; echo ws; }
   grep -q 'id: ui-theme' $P || { printf '%s\n' '- id: ui-theme' '  name: \"@deepseek-ai/dsh-client-ui-theme\"' '  config:' '    preference: dark' >> $P; echo theme; }
   grep -q 'id: mcp-manager' $P || { printf '%s\n' '- id: mcp-manager' '  name: \"@deepseek-ai/dsh-mcp-manager\"' '  config:' '    servers:' \
-    '      craft-anything: { transport: stdio, command: craft-anything, args: [mcp] }' \
-    '      rea: { transport: stdio, command: rea, args: [mcp] }' \
     '      supabase-docs: { transport: streamable-http, url: \"https://mcp.supabase.com/mcp?features=docs\" }' >> $P; echo mcp; }")"
 # Only added when absent: after that, Settings > MCP owns this list (it writes the same entry).
+# rea and craft-anything (reverse engineering) are installed but not connected: their tool lists added ~85k tokens
+# to every single message. Add them in Settings > MCP when needed: command `rea` / `craft-anything`, args `mcp`.
 
 # The agent may write anywhere in the shared folder, not just the open project: keep-running (/workspace/.servers)
 # and open-in-chrome (/workspace/.open-in-chrome) live at its root and would otherwise ask for full access.
