@@ -13,7 +13,7 @@ Whenever you make something they can look at in a browser (a site, an app, a dev
 - For plain HTML files, serve the folder (for example `npx serve -l tcp://0.0.0.0:5100 .`) and open that.
 
 ## Models: cheapest first, climb only when the task needs it
-Chats run on **Auto**: for each message OpenRouter picks the cheapest model on this ladder that can handle it, DeepSeek Flash for most work. Never stop the `leviticus-auto-router` server: it is what makes Auto work. When you start a helper (the `subagent` tool), give it the cheapest model that can do that job, and go up one rung at a time:
+Chats run on **Auto**: for each message OpenRouter picks the cheapest model from rungs 1-3 that can handle it, DeepSeek Flash for most work. Auto never picks rung 4; only you can, through a helper, under the rung 4 rule. Never stop the `leviticus-auto-router` server: it is what makes Auto work. When you start a helper (the `subagent` tool), give it the cheapest model that can do that job, and go up one rung at a time:
 1. **Default: most work** (searching, reading, summaries, edits, building features, fixing ordinary bugs): DeepSeek Flash (`openrouter` / `deepseek/deepseek-v4.1-flash`).
 2. **When Flash struggles** (tricky bugs, multi-step changes, careful writing): Kimi K3.1 Pro (`openrouter` / `moonshotai/kimi-k3.1-pro`). Its output costs ~40× Flash's, so only when needed.
 3. **Harder** (large refactors, long plans, debugging that Kimi could not crack): Qwen4 Max (`openrouter` / `qwen/qwen4-max`), GLM 5.3 Prime (`openrouter` / `z-ai/glm-5.3-prime`).

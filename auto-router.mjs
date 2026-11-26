@@ -1,32 +1,35 @@
 // Leviticus Auto: sits between Harness and OpenRouter (Harness's OpenRouter route points here).
-// Requests for openrouter/auto get Leviticus's model ladder and a balanced cost tier, so OpenRouter's Auto picks,
-// per message, the cheapest of these that can handle it. Every other request passes through untouched.
+// Every request goes to the cheapest host for its model (OpenRouter otherwise may pick one costing ~6x more).
+// Requests for openrouter/auto also get the Chinese ladder and the cheapest cost tier, so Auto never picks
+// Opus/GPT/Fable on its own: those run only when picked in the model menu or started as a helper (AGENTS.md rung 4).
 // Started by install.sh via keep-running; `node auto-router.mjs --check` runs the self-check.
 import http from 'node:http';
 import assert from 'node:assert';
 
-// One best model per lab, cheapest first (same ladder as AGENTS.md).
+// AGENTS.md rungs 1-3, cheapest first.
 const ALLOWED = [
   'deepseek/deepseek-v4.1-flash',
   'moonshotai/kimi-k3.1-pro',
   '~deepseek/deepseek-pro-latest',
   'qwen/qwen4-max',
   'z-ai/glm-5.3-prime',
-  'anthropic/claude-opus-5.5',
-  'openai/gpt-6.2-astra',
-  'anthropic/claude-fable-5.2',
 ];
 const COST_TIER = 'low'; // low = cheapest that works, medium = balance, high = most capable
 const PORT = 5199;
 
 export function withRouting(body) {
-  if (body?.model !== 'openrouter/auto') return body;
+  if (!body?.model) return body;
+  body = { ...body, provider: { sort: 'price', ...body.provider } };
+  if (body.model !== 'openrouter/auto') return body;
   const plugins = (body.plugins || []).filter(p => p.id !== 'auto-router');
   return { ...body, plugins: [...plugins, { id: 'auto-router', allowed_models: ALLOWED, cost_tier: COST_TIER }] };
 }
 
 if (process.argv.includes('--check')) {
-  assert.deepEqual(withRouting({ model: 'moonshotai/kimi-k3.1-pro', x: 1 }), { model: 'moonshotai/kimi-k3.1-pro', x: 1 });
+  assert.deepEqual(withRouting({ x: 1 }), { x: 1 });
+  assert.deepEqual(withRouting({ model: 'moonshotai/kimi-k3.1-pro' }), { model: 'moonshotai/kimi-k3.1-pro', provider: { sort: 'price' } });
+  assert.deepEqual(withRouting({ model: 'a/b', provider: { sort: 'latency' } }).provider, { sort: 'latency' });
+  assert.ok(!ALLOWED.some(m => /claude|gpt|gemini|grok/.test(m)));
   const r = withRouting({ model: 'openrouter/auto', plugins: [{ id: 'web' }, { id: 'auto-router', cost_tier: 'high' }] });
   assert.deepEqual(r.plugins, [{ id: 'web' }, { id: 'auto-router', allowed_models: ALLOWED, cost_tier: COST_TIER }]);
   console.log('auto-router self-check passed');

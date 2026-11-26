@@ -18,7 +18,7 @@ Then, in the app: **project name (top) → Settings → Models** and paste an **
 
 - **Chat-style loading:** a typing indicator while it works; the reply appears whole when done (steps stay folded under "Completed in …").
 - **Instant window:** stays loaded in the background; X hides it, the tray icon has Quit.
-- **Auto model (default):** for each message OpenRouter picks the cheapest model on the ladder that can handle it (DeepSeek Flash for most work, Kimi when Flash struggles, Opus/GPT/Fable only for hard tasks). Change the balance in `auto-router.mjs` (`COST_TIER`).
+- **Auto model (default):** for each message OpenRouter picks the cheapest model on the ladder that can handle it (DeepSeek Flash for most work, Kimi when Flash struggles; never Opus/GPT/Fable on its own, and every request goes to the cheapest host). Change the balance in `auto-router.mjs` (`COST_TIER`).
 - **Models:** one best model per lab (Kimi, DeepSeek, Qwen, GLM, Opus, GPT, Fable, Gemini, Grok, Mistral, Muse, OpenRouter Auto), cheapest-first.
 - **Two agents, like Claude and Claude Code:** pick **General** (everyday assistant: research, writing, planning) or **Standard** (coding) from the mode button under the chat box.
 - **Modes like Claude Code:** Plan mode (reads and plans, never asks), Auto (default; the only mode that asks before going outside the workspace), Bypass permissions. `/plan`, `/compact`, `/clear`.
