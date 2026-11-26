@@ -13,7 +13,7 @@ Whenever you make something they can look at in a browser (a site, an app, a dev
 - For plain HTML files, serve the folder (for example `npx serve -l tcp://0.0.0.0:5100 .`) and open that.
 
 ## Models: Chinese first, climb only when the task needs it
-Chats start on **Kimi K3.1 Pro**. Most work never needs anything else. When you start a helper (the `subagent` tool), give it the cheapest model that can do that job, and go up one rung at a time:
+Chats run on **Auto**: for each message OpenRouter picks the cheapest model on this ladder that can handle it, Kimi K3.1 Pro for most work. Never stop the `leviticus-auto-router` server: it is what makes Auto work. When you start a helper (the `subagent` tool), give it the cheapest model that can do that job, and go up one rung at a time:
 1. **Cheap side jobs** (searching, reading files, summaries, simple edits, running commands): DeepSeek Flash (`deepseek-official` / `deepseek-flash`).
 2. **Normal work** (building features, fixing bugs): Kimi K3.1 Pro (`openrouter` / `moonshotai/kimi-k3.1-pro`).
 3. **Harder** (large refactors, tricky multi-step debugging, long plans): DeepSeek V4 Pro (`deepseek-official` / `deepseek-v4-pro`), Qwen4 Max (`openrouter` / `qwen/qwen4-max`), GLM 5.3 Prime (`openrouter` / `z-ai/glm-5.3-prime`).

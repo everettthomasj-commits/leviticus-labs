@@ -17,6 +17,7 @@ Then, in the app: **project name (top) → Settings → Models** and paste an **
 ## What you get
 
 - **Instant window:** stays loaded in the background; X hides it, the tray icon has Quit.
+- **Auto model (default):** for each message OpenRouter picks the cheapest model on the ladder that can handle it (Kimi for most work, Opus/GPT/Fable only for hard tasks). Change the balance in `auto-router.mjs` (`COST_TIER`).
 - **Models:** one best model per lab (Kimi, DeepSeek, Qwen, GLM, Opus, GPT, Fable, Gemini, Grok, Mistral, Muse, OpenRouter Auto), cheapest-first.
 - **Two agents, like Claude and Claude Code:** pick **General** (everyday assistant: research, writing, planning) or **Standard** (coding) from the mode button under the chat box.
 - **Modes like Claude Code:** Plan mode, Accept edits, Bypass permissions. `/plan`, `/compact`, `/clear`.
@@ -38,6 +39,7 @@ Prompts go to the model providers you choose (DeepSeek, Moonshot/Kimi and others
 | `install.sh` | Puts the look, settings, instructions and helper commands into the container |
 | `skin.css`, `page.js`, `sw.js` | The look; top bar and project menu, `/clear`, model names; the Starting screen |
 | `AGENTS.md` | Standing instructions for the agent (models ladder, GitHub, servers) |
+| `auto-router.mjs` | Gives OpenRouter's Auto the model ladder and cost balance |
 | `open-in-chrome`, `keep-running`, `github`, `link-skills.js` | Helper commands inside the container |
 | `make-shortcut.ps1`, `Aumid.cs`, `app.ico`, `mark.png`, `icon-*.png` | Shortcuts and icons |
 

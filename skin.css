@@ -192,3 +192,19 @@ button[class*="_7KE1Ra_trigger"]:hover, button[class*="_7KE1Ra_trigger"][aria-ex
   position: absolute; bottom: 17px; z-index: 1;
   left: calc(50% - (min(100% - 64px, 1120px) + 32px) / 2 + 9px + 28px + 4px);
 }
+
+/* Quiet while working (trial): the reply in progress is hidden behind three dots and appears whole when the turn
+   ends. Approvals, questions and plan reviews still show. Delete this block to get the live view back. */
+:is([data-chat-flow-kind=turn-process], [data-chat-flow-kind=turn-tail]):has(~ [data-chat-running]):not(:has(~ [data-chat-flow-kind=user] ~ [data-chat-running])):not(:has([data-approval-key], [data-question-key], [data-plan-review-key], [data-plan-card])) { display: none !important; }
+[data-chat-running] > * { display: none !important; }
+[data-chat-running]::before {
+  content: ''; display: block; width: 7px; height: 7px; margin: 12px 0 12px 14px; border-radius: 50%;
+  --on: currentColor; --off: color-mix(in srgb, currentColor 25%, transparent);
+  background: var(--off); box-shadow: -13px 0 var(--off), 13px 0 var(--off);
+  animation: ll-dots 1.2s infinite;
+}
+@keyframes ll-dots {
+  0%, 100% { background: var(--off); box-shadow: -13px 0 var(--on), 13px 0 var(--off); }
+  33% { background: var(--on); box-shadow: -13px 0 var(--off), 13px 0 var(--off); }
+  66% { background: var(--off); box-shadow: -13px 0 var(--off), 13px 0 var(--on); }
+}

@@ -90,6 +90,16 @@ changed="$changed$(docker exec "$C" sh -c "
     '      workspace-write: { sandbox: workspace-write, approval: ask, name: Accept edits, description: \"Edits files in the workspace on its own; asks before touching anything outside it.\" }' \
     '      danger-full-access: { sandbox: danger-full-access, approval: never, name: Bypass permissions, description: \"Does anything inside its container without asking.\" }'     '    defaultPreset: workspace-write' >> $P; echo modes; }")"
 
+# Leviticus Auto: OpenRouter requests go through auto-router.mjs, which gives openrouter/auto the model ladder
+# (cheapest that can do the job, climbing for hard tasks). Chats default to Auto. One-time switch: after it,
+# Settings owns the default model. keep-running brings the router back after every restart.
+docker cp auto-router.mjs "$C:/root/.dsh/bin/auto-router.mjs"
+docker exec "$C" node /root/.dsh/bin/auto-router.mjs --check
+docker exec -w /root/.dsh/bin "$C" /root/.dsh/bin/keep-running leviticus-auto-router "node auto-router.mjs" >/dev/null
+changed="$changed$(docker exec "$C" sh -c "
+  grep -q '127.0.0.1:5199' $P || { sed -i -e 's#^      openrouter:\$#      openrouter:\n        baseURL: http://127.0.0.1:5199/api/v1#' \
+    -e 's#^    model: moonshotai/kimi-k3.1-pro\$#    model: openrouter/auto#' $P; echo auto; }")"
+
 # A General mode beside the coding one (Claude vs Claude Code): Harness's own Standard preset, same tools and
 # skills, with a general-assistant persona. Built from the installed standard preset so it follows Harness updates.
 changed="$changed$(docker exec "$C" sh -c "
