@@ -2,6 +2,7 @@
 // Sources (mounted read-only by container.sh): ~/.claude/skills -> /claude/skills, ~/.claude/plugins -> /claude/plugins.
 // Plugins: only user-wide installs, at the version Claude Code uses (installed_plugins.json). Project-only
 // installs stay out. Links are named claude--*; anything else in the folder is left alone.
+// Only a few are linked directly (ALWAYS, below); the rest load on demand through `skill-library`.
 // Run again any time (the launcher does on every open) to pick up new or removed skills.
 const fs = require('fs');
 const path = require('path');
@@ -37,5 +38,29 @@ for (const [id, installs] of Object.entries(plugins)) {
   for (const d of subdirs(path.join(root, '.agents', 'skills'))) links.set(`claude--${name}--${path.basename(d)}`, d);
 }
 
-for (const [name, target] of links) fs.symlinkSync(target, path.join(out, name), 'dir');
-console.log(`Linked ${links.size} Claude skills into ${out}`);
+// Only ALWAYS skills are linked: every linked skill's name + description rides on every message. The rest go in a
+// searchable index behind one `skill-library` skill, so they cost nothing until a task needs one.
+const ALWAYS = ['deep-research', 'ponytail', 'brainstorming', 'writing-plans', 'executing-plans', 'dataviz', 'agent-reach'];
+const describe = d => {
+  const m = /^description:\s*(.*)$/m.exec(fs.readFileSync(path.join(d, 'SKILL.md'), 'utf8'));
+  return (m ? m[1].replace(/^["'>|]\s*|["']$/g, '') : '').slice(0, 160);
+};
+const lib = path.join(out, 'skill-library');
+fs.mkdirSync(lib, { recursive: true });
+const index = [];
+let linked = 0;
+for (const [name, target] of links) {
+  if (ALWAYS.includes(name.split('--').pop())) { fs.symlinkSync(target, path.join(out, name), 'dir'); linked++; }
+  else index.push(`${name.replace(/^claude--/, '')} | ${target}/SKILL.md | ${describe(target)}`);
+}
+fs.writeFileSync(path.join(lib, 'INDEX.md'), index.join('\n') + '\n');
+fs.writeFileSync(path.join(lib, 'SKILL.md'), `---
+name: skill-library
+description: ${index.length} more skills, loaded only when needed (video, YouTube, Instagram, Remotion, design, docs/pptx/xlsx/pdf, SEO, Stripe, Supabase, Expo, security and more). Use when a task might have a specialised skill.
+---
+
+Search the index, never read it whole: \`grep -i "<keyword>" ${lib}/INDEX.md\` (try 2-3 keywords).
+Each line is \`name | path to its SKILL.md | description\`. Read the best match's SKILL.md and follow it like any skill;
+files it mentions are relative to its folder. No good match: carry on without a skill.
+`);
+console.log(`Linked ${linked} Claude skills into ${out}; ${index.length} more in skill-library`);

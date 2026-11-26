@@ -21,7 +21,7 @@ Then, in the app: **project name (top) → Settings → Models** and paste an **
 - **Models:** one best model per lab (Kimi, DeepSeek, Qwen, GLM, Opus, GPT, Fable, Gemini, Grok, Mistral, Muse, OpenRouter Auto), cheapest-first.
 - **Two agents, like Claude and Claude Code:** pick **General** (everyday assistant: research, writing, planning) or **Standard** (coding) from the mode button under the chat box.
 - **Modes like Claude Code:** Plan mode, Accept edits, Bypass permissions. `/plan`, `/compact`, `/clear`.
-- **Your Claude Code skills,** if you have any, show up in the `/` menu.
+- **Your Claude Code skills,** if you have any: a few common ones in the `/` menu, the rest load only when a task needs one (`skill-library`), so they add almost nothing to each message.
 - **What it builds opens in your browser**, and servers it starts keep running across restarts.
 - **GitHub:** every project gets its own private repo and is pushed after each change. Your GitHub key never enters the AI's container; to keep repos away from it, list words in `%LOCALAPPDATA%\LeviticusLabs\blocked-repos.txt` (one per line).
 
