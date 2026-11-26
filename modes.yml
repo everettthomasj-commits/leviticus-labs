@@ -1,0 +1,10 @@
+# leviticus-modes v2: Plan mode, Auto, Bypass permissions (like Claude Code). Only Auto ever asks for a one-time
+# permission. Written by install.sh; Settings may rewrite this block afterwards.
+- id: permission
+  name: "@deepseek-ai/dsh-permission-presets"
+  config:
+    presets:
+      read-only: { sandbox: read-only, approval: never, name: Plan mode, description: "Reads, searches and plans. Changes nothing and never asks. Type /plan for a plan to approve." }
+      workspace-write: { sandbox: workspace-write, approval: ask, name: Auto, description: "Works on its own in the workspace. Asks once before touching anything outside it." }
+      danger-full-access: { sandbox: danger-full-access, approval: never, name: Bypass permissions, description: "Does anything inside its container without asking." }
+    defaultPreset: workspace-write

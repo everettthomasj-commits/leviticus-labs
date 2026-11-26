@@ -82,13 +82,12 @@ changed="$changed$(docker exec "$C" sh -c "
     '      - { provider: openrouter, model: qwen/qwen4-max }' '      - { provider: openrouter, model: z-ai/glm-5.3-prime }' '      - { provider: openrouter, model: anthropic/claude-opus-5.5 }' \
     '      - { provider: openrouter, model: openai/gpt-6.2-astra }' '      - { provider: openrouter, model: anthropic/claude-fable-5.2 }' >> $P; echo helper-models; }")"
 
-# Claude-style names for Harness's permission modes (same three sandbox/approval pairs, relabelled).
-# Claude's "Ask before edits" has no equivalent: in read-only, Harness's file tools block edits rather than ask.
+# Claude Code's modes: Plan mode, Auto, Bypass permissions (modes.yml). Only Auto asks for one-time permissions.
+# Replaces any older permission block once (marker line); Settings owns it after that.
+docker cp modes.yml "$C:/tmp/leviticus-modes.yml"
 changed="$changed$(docker exec "$C" sh -c "
-  grep -q 'id: permission\$' $P || { printf '%s\n' '- id: permission' '  name: \"@deepseek-ai/dsh-permission-presets\"' '  config:' '    presets:' \
-    '      read-only: { sandbox: read-only, approval: ask, name: Plan mode, description: \"Reads and explores only; nothing gets changed. Type /plan to get a plan to approve.\" }' \
-    '      workspace-write: { sandbox: workspace-write, approval: ask, name: Accept edits, description: \"Edits files in the workspace on its own; asks before touching anything outside it.\" }' \
-    '      danger-full-access: { sandbox: danger-full-access, approval: never, name: Bypass permissions, description: \"Does anything inside its container without asking.\" }'     '    defaultPreset: workspace-write' >> $P; echo modes; }")"
+  grep -q 'leviticus-modes v2' $P || { awk 'skip && /^(- |#)/ { skip=0 } /^- id: permission\$/ { skip=1 } !skip' $P > $P.new &&
+    cat /tmp/leviticus-modes.yml >> $P.new && mv $P.new $P; echo modes; }")"
 
 # Leviticus Auto: OpenRouter requests go through auto-router.mjs, which gives openrouter/auto the model ladder
 # (cheapest that can do the job, climbing for hard tasks). Chats default to Auto. One-time switch: after it,
@@ -99,6 +98,11 @@ docker exec -w /root/.dsh/bin "$C" /root/.dsh/bin/keep-running leviticus-auto-ro
 changed="$changed$(docker exec "$C" sh -c "
   grep -q '127.0.0.1:5199' $P || { sed -i -e 's#^      openrouter:\$#      openrouter:\n        baseURL: http://127.0.0.1:5199/api/v1#' \
     -e 's#^    model: moonshotai/kimi-k3.1-pro\$#    model: openrouter/auto#' $P; echo auto; }")"
+
+# DeepSeek Flash through OpenRouter (one key for everything): in the picker and the helper allowlist, the default rung.
+changed="$changed$(docker exec "$C" sh -c "
+  grep -q 'deepseek/deepseek-v4.1-flash' $P || { sed -i -e 's#^          - { id: moonshotai/kimi-k3.1-pro }\$#          - { id: deepseek/deepseek-v4.1-flash, name: DeepSeek Flash }\n&#' \
+    -e 's#^      - { provider: deepseek-official, model: deepseek-flash }\$#      - { provider: openrouter, model: deepseek/deepseek-v4.1-flash }\n&#' $P; echo flash; }")"
 
 # A General mode beside the coding one (Claude vs Claude Code): Harness's own Standard preset, same tools and
 # skills, with a general-assistant persona. Built from the installed standard preset so it follows Harness updates.

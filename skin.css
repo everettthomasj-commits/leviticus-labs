@@ -160,12 +160,14 @@ html body { --dsh-chat-user-width: min(calc(100% - 64px), 1120px); }
 .lv-item.lv-delete:hover, .lv-item.lv-delete:focus-visible { background: rgba(239, 68, 68, 0.2); color: #fecaca; }
 .lv-item.lv-delete.lv-armed { background: #dc2626; border-color: #ef4444; color: #fff; }
 /* Model picker: one list, no provider headings ("DeepSeek", "openrouter"). Order = the escalation ladder in
-   AGENTS.md: cheap Chinese models first (Kimi is the default), then the frontier ones, then the rest. */
+   AGENTS.md: Auto (the default), then cheapest first (DeepSeek Flash, Kimi...), then the frontier ones, then the rest. */
 [role="menu"][aria-label="Model"] { display: flex; flex-direction: column; }
 [role="menu"][aria-label="Model"] > section { display: contents; }
 [role="menu"][aria-label="Model"] :is([data-menu-group-heading], [data-menu-group-start]) { display: none; }
+[role="menu"][aria-label="Model"] [role="menuitemradio"]:has([data-model-id="openrouter/auto"]) { order: -12; }
+[role="menu"][aria-label="Model"] [role="menuitemradio"]:has([data-model-id="deepseek/deepseek-v4.1-flash"]) { order: -11; }
+[role="menu"][aria-label="Model"] [role="menuitemradio"]:has([data-model-id="deepseek-flash"]) { order: -10; }
 [role="menu"][aria-label="Model"] [role="menuitemradio"]:has([data-model-id="moonshotai/kimi-k3.1-pro"]) { order: -9; }
-[role="menu"][aria-label="Model"] [role="menuitemradio"]:has([data-model-id="deepseek-flash"]) { order: -8; }
 [role="menu"][aria-label="Model"] [role="menuitemradio"]:has([data-model-id="deepseek-v4-pro"]) { order: -7; }
 [role="menu"][aria-label="Model"] [role="menuitemradio"]:has([data-model-id="qwen/qwen4-max"]) { order: -6; }
 [role="menu"][aria-label="Model"] [role="menuitemradio"]:has([data-model-id="z-ai/glm-5.3-prime"]) { order: -5; }
@@ -193,18 +195,21 @@ button[class*="_7KE1Ra_trigger"]:hover, button[class*="_7KE1Ra_trigger"][aria-ex
   left: calc(50% - (min(100% - 64px, 1120px) + 32px) / 2 + 9px + 28px + 4px);
 }
 
-/* Quiet while working (trial): the reply in progress is hidden behind three dots and appears whole when the turn
-   ends. Approvals, questions and plan reviews still show. Delete this block to get the live view back. */
-:is([data-chat-flow-kind=turn-process], [data-chat-flow-kind=turn-tail]):has(~ [data-chat-running]):not(:has(~ [data-chat-flow-kind=user] ~ [data-chat-running])):not(:has([data-approval-key], [data-question-key], [data-plan-review-key], [data-plan-card])) { display: none !important; }
+/* Quiet while working (trial): like a chatbot. Everything after your message (steps, tool runs, partial text) is
+   hidden behind a typing indicator and the reply appears whole when the turn ends. Approvals, questions and plan
+   reviews still show. Delete this block to get the live view back. */
+[data-slot="conversation.chat.flow"] > :not([data-chat-flow-kind=user], [data-chat-flow-kind=steering], [data-pending-steering], [data-submission-echo], [data-chat-running]):has(~ [data-chat-running]):not(:has(~ [data-chat-flow-kind=user] ~ [data-chat-running])):not(:has([data-approval-key], [data-question-key], [data-plan-review-key], [data-plan-card])) { display: none !important; }
 [data-chat-running] > * { display: none !important; }
 [data-chat-running]::before {
-  content: ''; display: block; width: 7px; height: 7px; margin: 12px 0 12px 14px; border-radius: 50%;
-  --on: currentColor; --off: color-mix(in srgb, currentColor 25%, transparent);
-  background: var(--off); box-shadow: -13px 0 var(--off), 13px 0 var(--off);
-  animation: ll-dots 1.2s infinite;
+  content: ''; display: block; width: 46px; height: 22px; margin: 8px 0;
+  --dot: radial-gradient(circle closest-side, rgba(255, 255, 255, 0.7) 90%, transparent);
+  background: var(--dot), var(--dot), var(--dot); background-repeat: no-repeat; background-size: 9px 9px;
+  background-position: 0 70%, 50% 70%, 100% 70%;
+  animation: ll-typing 1.3s ease-in-out infinite;
 }
-@keyframes ll-dots {
-  0%, 100% { background: var(--off); box-shadow: -13px 0 var(--on), 13px 0 var(--off); }
-  33% { background: var(--on); box-shadow: -13px 0 var(--off), 13px 0 var(--off); }
-  66% { background: var(--off); box-shadow: -13px 0 var(--off), 13px 0 var(--on); }
+@keyframes ll-typing {
+  0%, 70%, 100% { background-position: 0 70%, 50% 70%, 100% 70%; }
+  15% { background-position: 0 10%, 50% 70%, 100% 70%; }
+  30% { background-position: 0 70%, 50% 10%, 100% 70%; }
+  45% { background-position: 0 70%, 50% 70%, 100% 10%; }
 }
