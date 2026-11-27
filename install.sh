@@ -17,6 +17,10 @@ docker cp icon-512.png "$C:$D/leviticus-512.png"
 docker cp page.js "$C:$D/leviticus-page.js"
 docker cp sw.js "$C:$D/leviticus-sw.js"
 docker cp AGENTS.md "$C:/root/.dsh/AGENTS.md"
+# Leviticus Labs' own app (built from builds/leviticus-app), served by Harness at /leviticus/index.html.
+# The old copy is cleared first so stale hashed files don't pile up.
+docker exec "$C" sh -c "rm -rf '$D/leviticus' && mkdir -p '$D/leviticus'"
+docker cp ui/. "$C:$D/leviticus/"
 docker exec "$C" mkdir -p /root/.dsh/bin
 docker cp open-in-chrome "$C:/root/.dsh/bin/open-in-chrome"
 docker exec "$C" chmod +x /root/.dsh/bin/open-in-chrome
@@ -114,6 +118,6 @@ changed="$changed$(docker exec "$C" sh -c "
     \$(dirname $D)/../dsh-web-app/presets/standard.patch.yml >> $P; echo general-mode; }")"
 
 # Version the open window and the launcher compare (git tree id from the launcher, else a content hash).
-rev=${1:-$(cat skin.css page.js AGENTS.md | md5sum | cut -c1-12)}
+rev=${1:-$(cat skin.css page.js AGENTS.md ui/index.html | md5sum | cut -c1-12)}
 docker exec "$C" sh -c "echo $rev > $D/skin-rev"
 if [ -n "$changed" ]; then docker restart "$C" >/dev/null; echo "Installed; Harness restarted ($changed)."; else echo "Installed."; fi

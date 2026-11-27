@@ -7,6 +7,8 @@ const { execFile, spawn } = require('node:child_process');
 const path = require('node:path');
 
 const ORIGIN = 'http://localhost:3080';
+const APP = ORIGIN + '/leviticus/index.html'; // our own app (builds/leviticus-app); Harness's own page stays at / as Classic view
+let classic = false; // tray: switch between our app and Classic view
 const HARNESS = path.join(__dirname, '..'); // builds/harness
 app.setAppUserModelId('LeviticusLabs.App'); // the taskbar shortcut carries the same id: one taskbar button
 if (!app.requestSingleInstanceLock()) app.quit(); // a second click focuses the open window instead
@@ -40,11 +42,14 @@ async function open() {
   }
   // Already signed in (the usual case): load straight away. Otherwise fetch the sign-in link first.
   const signedIn = (await win.webContents.session.cookies.get({ url: ORIGIN })).some(c => c.name.startsWith('dsh-auth'));
-  try { await win.loadURL(signedIn ? ORIGIN + '/' : await signInUrl()); } catch { return setTimeout(open, 1000); }
-  // Wait (up to 8s) until the app is fully drawn, then show it. The model name in the message box is the last
-  // thing to appear (before it, the box reads "Choose a workspace to start" and then jumps).
+  try {
+    if (!signedIn) await win.loadURL(await signInUrl()); // Harness's page sets the sign-in cookie
+    await win.loadURL(classic ? ORIGIN + '/' : APP);
+  } catch { return setTimeout(open, 1000); }
+  // Wait (up to 8s) until the app is fully drawn, then show it: our app sets data-ready once chats and models
+  // are in; Classic view's last thing to appear is the model name in the message box.
   for (let i = 0; i < 80; i++) {
-    if (await win.webContents.executeJavaScript("!!document.querySelector('[data-slot=\"conversation.input.model.label\"]')?.textContent").catch(() => false)) break;
+    if (await win.webContents.executeJavaScript("document.documentElement.dataset.ready === '1' || !!document.querySelector('[data-slot=\"conversation.input.model.label\"]')?.textContent").catch(() => false)) break;
     await sleep(100);
   }
   ready = true;
@@ -79,7 +84,10 @@ app.whenReady().then(() => {
   win.on('close', e => { if (!quitting) { e.preventDefault(); win.hide(); } }); // X hides; Quit is in the tray
   tray = new Tray(path.join(HARNESS, 'app.ico'));
   tray.setToolTip('Leviticus Labs');
-  tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Open Leviticus Labs', click: show }, { type: 'separator' }, { label: 'Quit', click: () => app.quit() }]));
+  const switchView = () => { classic = !classic; win.loadURL(classic ? ORIGIN + '/' : APP); show(); buildTray(); };
+  const buildTray = () => tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Open Leviticus Labs', click: show },
+    { label: classic ? 'Back to Leviticus Labs' : 'Classic view', click: switchView }, { type: 'separator' }, { label: 'Quit', click: () => app.quit() }]));
+  buildTray();
   tray.on('click', show);
   // A small log for when something goes wrong: %APPDATA%\leviticus-labs\app.log (page errors, failed loads).
   const logFile = path.join(app.getPath('userData'), 'app.log');
@@ -93,10 +101,15 @@ app.whenReady().then(() => {
   win.webContents.on('render-process-gone', (e, d) => log(`page crashed: ${d.reason}`));
   // Sign-in cookie expired or Harness was reinstalled: it answers 401, so sign in with the current link (once).
   win.webContents.on('did-navigate', async (e, url, code) => {
-    if (code === 401 && !signingIn) { signingIn = true; await win.loadURL(await signInUrl()).catch(() => {}); } // never loops
+    if (code === 401 && !signingIn) { // never loops
+      signingIn = true;
+      await win.loadURL(await signInUrl()).catch(() => {});
+      if (!classic) await win.loadURL(APP).catch(() => {}); // our app sends a lost sign-in here; come back to it
+    }
   });
   // Links to anything but the app open in the normal browser.
   win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
+  win.webContents.on('did-navigate', (e, url) => { if (url.includes('?classic=1')) { classic = true; buildTray(); } else if (url.startsWith(APP)) { classic = false; buildTray(); } });
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith(ORIGIN) && !url.startsWith('data:')) { e.preventDefault(); shell.openExternal(url); } });
   // Shortcuts the removed menu used to provide: reload, zoom, developer tools.
   win.webContents.on('before-input-event', (e, i) => {
