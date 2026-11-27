@@ -16,8 +16,7 @@ Then, in the app: **project name (top) → Settings → Models** and paste an **
 
 ## What you get
 
-- **Its own app:** a calm chat built for Leviticus Labs (source in the main repo's `builds/leviticus-app`, built into `ui/`). A slim rail of projects and chats (Ctrl+B), three pills (agent, mode, model), typing dots while it works, then the reply writes itself out, with which model answered and what it cost underneath. Ctrl+N new chat, Ctrl+K search chats, Esc stops. The engine's built-in view (plugins, automation) is in Settings and the tray.
-- **Two spaces, one app:** **Chat** (the everyday assistant) and **Code** (the coding agent beside your project: file tree, an editor with Ctrl+S, and a live preview of the apps it runs on ports 5100-5119). Switch at the top; each space keeps its own chats.
+- **Two apps in one window:** **Chat**, a calm chatbot of our own (source in the main repo's `builds/leviticus-app`, built into `ui/`): a rail of chats (Ctrl+B), model picker, typing dots then the reply writes itself out with which model answered and what it cost. **Code**, the full coding interface (Harness's own, with the Leviticus look). Both stay loaded; the Chat / Code switch in each top bar (or Ctrl+1 / Ctrl+2) flips between them instantly, each keeping its place.
 - **Every model, curated on top:** the picker pins Auto, DeepSeek Flash, Kimi, Qwen, GLM, then Opus/GPT/Fable, and searches all of OpenRouter's models with a price per message; picking one adds it.
 - **Spend you can see:** today's spend against your daily cap in the rail and under the message box (the relay records each request's real cost and model).
 
@@ -45,8 +44,8 @@ Prompts go to the model providers you choose (DeepSeek, Moonshot/Kimi and others
 | `install.sh` | Puts the look, settings, instructions and helper commands into the container |
 | `skin.css`, `page.js`, `sw.js` | The look; top bar and project menu, `/clear`, model names; the Starting screen |
 | `AGENTS.md` | Standing instructions for the agent (models ladder, GitHub, servers) |
-| `ui/` | The app itself (built; source in `builds/leviticus-app`) |
-| `app/preload.js` | Gives the app its project files and running ports (desktop only, workspace folder only) |
+| `ui/` | The Chat app (built; source in `builds/leviticus-app`) |
+| `app/preload.js` | The Chat / Code switch in both apps |
 | `modes.yml` | The three permission modes |
 | `auto-router.mjs` | Gives OpenRouter's Auto the model ladder and cost balance |
 | `open-in-chrome`, `keep-running`, `github`, `link-skills.js` | Helper commands inside the container |

@@ -1,16 +1,17 @@
-// Leviticus Labs desktop window (Electron, the same shell VS Code uses): a frameless window around Harness,
-// with Windows' own minimize/maximize/close drawn over the page's top bar. No browser frame, no address text.
-// Kept loaded for instant opens: X hides the window instead of quitting, a click brings it straight back,
-// it starts hidden at Windows login, and the tray icon has Open / Quit.
-const { app, BrowserWindow, Menu, Tray, shell, nativeTheme, net, ipcMain } = require('electron');
-const fsp = require('node:fs/promises');
-const os = require('node:os');
+// Leviticus Labs desktop window (Electron, the same shell VS Code uses): two apps in one frameless window.
+//   Chat: the chatbot (our own app, builds/leviticus-app, served at /leviticus/index.html).
+//   Code: the coding app (Harness's own interface with the Leviticus skin, at /).
+// Both stay loaded side by side; the Chat / Code switch in each app's top bar (or Ctrl+1 / Ctrl+2) shows one or
+// the other instantly, each keeping its place. Windows' own minimize/maximize/close sit over the top bar.
+// Kept loaded for instant opens: X hides the window, a click brings it straight back, it starts hidden at Windows
+// login, and the tray icon has Open / Quit.
+const { app, BrowserWindow, WebContentsView, Menu, Tray, shell, nativeTheme, net, ipcMain } = require('electron');
 const { execFile, spawn } = require('node:child_process');
+const fs = require('node:fs');
 const path = require('node:path');
 
 const ORIGIN = 'http://localhost:3080';
-const APP = ORIGIN + '/leviticus/index.html'; // our own app (builds/leviticus-app); Harness's own page stays at / as Classic view
-let classic = false; // tray: switch between our app and Classic view
+const URLS = { chat: ORIGIN + '/leviticus/index.html', code: ORIGIN + '/' };
 const HARNESS = path.join(__dirname, '..'); // builds/harness
 app.setAppUserModelId('LeviticusLabs.App'); // the taskbar shortcut carries the same id: one taskbar button
 if (!app.requestSingleInstanceLock()) app.quit(); // a second click focuses the open window instead
@@ -30,63 +31,107 @@ const harnessUp = () => net.fetch(ORIGIN, { redirect: 'manual' }).then(r => [200
 // Sign-in link: Harness issues a new token each time it starts; the cookie it sets lasts a year.
 const signInUrl = () => new Promise(resolve => execFile('docker', ['logs', '--tail', '200', 'deepseek-harness'], { windowsHide: true },
   (err, out, errOut) => { const t = String(out) + String(errOut); resolve(ORIGIN + '/' + (t.match(/\?token=[\w-]+/g)?.at(-1) ?? '')); }));
+// "Drawn" = nothing left to jump in: the Chat app flags data-ready; the Code app's last thing to appear is the
+// model name in its message box.
+const DRAWN = "document.documentElement.dataset.ready === '1' || !!document.querySelector('[data-slot=\"conversation.input.model.label\"]')?.textContent";
 
-// Project files for the app's Code space (preload.js). Only inside the shared workspace folder (the container's
-// /workspace), and only for our own app's page.
-const ROOT = path.join(os.homedir(), 'dsh-workspace');
-const HIDE = new Set(['node_modules', 'dist', 'build', '.next', '__pycache__', '.venv', 'venv']);
-const inside = rel => {
-  const p = path.resolve(ROOT, String(rel || '').replace(/^[/\\]+/, ''));
-  if (p !== ROOT && !p.startsWith(ROOT + path.sep)) throw new Error('Outside the workspace');
-  return p;
-};
-const handle = (name, fn) => ipcMain.handle(name, (e, ...args) => {
-  if (!String(e.senderFrame?.url).startsWith(ORIGIN + '/leviticus/')) throw new Error('Not allowed');
-  return fn(...args);
-});
-handle('lv:list', async dir => (await fsp.readdir(inside(dir), { withFileTypes: true }))
-  .filter(d => !d.name.startsWith('.') && !HIDE.has(d.name))
-  .map(d => ({ name: d.name, dir: d.isDirectory() }))
-  .sort((a, b) => Number(b.dir) - Number(a.dir) || a.name.localeCompare(b.name)));
-handle('lv:read', async file => {
-  const p = inside(file), st = await fsp.stat(p);
-  if (st.size > 2_000_000) return { text: null, mtime: st.mtimeMs, reason: 'This file is too large to open here.' };
-  const buf = await fsp.readFile(p);
-  if (buf.includes(0)) return { text: null, mtime: st.mtimeMs, reason: 'This is not a text file.' };
-  return { text: buf.toString('utf8'), mtime: st.mtimeMs };
-});
-handle('lv:write', async (file, text) => { const p = inside(file); await fsp.writeFile(p, String(text), 'utf8'); return (await fsp.stat(p)).mtimeMs; });
-handle('lv:mtime', async file => (await fsp.stat(inside(file)).catch(() => null))?.mtimeMs ?? null);
-// Servers the agent runs (ports 5100-5119). Docker accepts every published port, so ask over HTTP, not TCP.
-handle('lv:ports', async () => (await Promise.all(Array.from({ length: 20 }, (_, i) => 5100 + i).map(port =>
-  net.fetch(`http://localhost:${port}/`, { signal: AbortSignal.timeout(1200) }).then(() => port, () => null)))).filter(Boolean));
-
-let win, signingIn = false, startHidden = false, ready = false, starting = false;
+let win, views = {}, active = 'chat', startHidden = false, ready = false, starting = false, opening = false;
+const lastAppFile = () => path.join(app.getPath('userData'), 'last-app');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+const logFile = () => path.join(app.getPath('userData'), 'app.log');
+const log = msg => fs.appendFile(logFile(), `${new Date().toISOString()} ${msg}\n`, () => {});
+
 // Show the window once, when there is something to see: no empty black frame that then fills in.
-const reveal = () => { if (!startHidden && !win.isVisible()) win.show(); };
-async function open() {
-  if (!(await harnessUp())) {
-    await win.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(STARTING));
-    starting = true;
-    reveal(); // Harness is still starting: show the Starting screen rather than nothing
-    while (!(await harnessUp())) await sleep(500);
-  }
-  // Already signed in (the usual case): load straight away. Otherwise fetch the sign-in link first.
-  const signedIn = (await win.webContents.session.cookies.get({ url: ORIGIN })).some(c => c.name.startsWith('dsh-auth'));
-  try {
-    if (!signedIn) await win.loadURL(await signInUrl()); // Harness's page sets the sign-in cookie
-    await win.loadURL(classic ? ORIGIN + '/' : APP);
-  } catch { return setTimeout(open, 1000); }
-  // Wait (up to 8s) until the app is fully drawn, then show it: our app sets data-ready once chats and models
-  // are in; Classic view's last thing to appear is the model name in the message box.
-  for (let i = 0; i < 80; i++) {
-    if (await win.webContents.executeJavaScript("document.documentElement.dataset.ready === '1' || !!document.querySelector('[data-slot=\"conversation.input.model.label\"]')?.textContent").catch(() => false)) break;
-    await sleep(100);
-  }
-  ready = true;
-  reveal();
+const reveal = () => { log(`reveal (hidden start: ${startHidden}, visible: ${win.isVisible()})`); if (!startHidden && !win.isVisible()) win.show(); };
+const layout = () => { const [width, height] = win.getContentSize(); for (const v of Object.values(views)) v.setBounds({ x: 0, y: 0, width, height }); };
+function setActive(name) {
+  if (!views[name]) return;
+  active = name;
+  log(`showing ${name}`);
+  for (const [n, v] of Object.entries(views)) v.setVisible(n === name);
+  views[name].webContents.focus();
+  win.setTitle(views[name].webContents.getTitle() || 'Leviticus Labs');
+  fs.writeFile(lastAppFile(), name, () => {});
 }
+
+async function open() {
+  if (opening) return;
+  opening = true;
+  try {
+    if (!(await harnessUp())) {
+      for (const v of Object.values(views)) v.setVisible(false);
+      await win.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(STARTING));
+      starting = true;
+      reveal(); // Harness is still starting: show the Starting screen rather than nothing
+      while (!(await harnessUp())) await sleep(500);
+    }
+    if (!views.chat) for (const name of ['chat', 'code']) {
+      const v = new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'preload.js') } });
+      v.setBackgroundColor('#000000');
+      views[name] = v;
+      wire(v.webContents, name);
+      win.contentView.addChildView(v);
+    }
+    layout();
+    // Already signed in (the usual case): load straight away. Otherwise sign in first (Harness's page sets the cookie).
+    const signedIn = (await win.webContents.session.cookies.get({ url: ORIGIN })).some(c => c.name.startsWith('dsh-auth'));
+    if (!signedIn) await views.code.webContents.loadURL(await signInUrl()).catch(() => {});
+    await Promise.all(Object.entries(views).map(([n, v]) => v.webContents.loadURL(URLS[n]).catch(() => {})));
+    setActive(active);
+    for (let i = 0; i < 80; i++) { // up to 8s
+      if (await views[active].webContents.executeJavaScript(DRAWN).catch(() => false)) break;
+      await sleep(100);
+    }
+    ready = true;
+    reveal();
+  } catch (e) { log(`open failed: ${e?.stack || e}`); } finally { opening = false; }
+}
+
+// Everything each app's page needs from the window: logging, sign-in, links, shortcuts.
+function wire(wc, name) {
+  let signingIn = false;
+  wc.on('console-message', e => { if (e.level === 'error' || e.level === 'warning') log(`${name} page ${e.level}: ${e.message}`); });
+  wc.on('did-fail-load', (e, code, desc, url) => log(`${name} load failed ${code} ${desc} ${url.slice(0, 60)}`));
+  wc.on('render-process-gone', (e, d) => log(`${name} page crashed: ${d.reason}`));
+  wc.on('page-title-updated', (e, title) => { if (name === active) win.setTitle(title); });
+  wc.on('did-navigate', async (e, url, code) => {
+    log(`${name} navigated ${code} ${url.replace(/token=[\w-]+/, 'token=…').slice(0, 60)}`);
+    if (code === 404 || code >= 500) return open(); // Harness mid-restart: Starting screen until it is ready
+    // Sign-in cookie expired or Harness was reinstalled: it answers 401, so sign in with the current link (once),
+    // then go back to this app's own page.
+    if (code === 401 && !signingIn) {
+      signingIn = true;
+      await wc.loadURL(await signInUrl()).catch(() => {});
+      if (name === 'chat') await wc.loadURL(URLS.chat).catch(() => {});
+      signingIn = false;
+    }
+  });
+  // Links to anything but the apps open in the normal browser. The Chat app's link to the engine's built-in view
+  // (/?classic=1) is the Code app: switch to it instead.
+  wc.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
+  wc.on('will-navigate', (e, url) => {
+    if (!url.startsWith(ORIGIN) && !url.startsWith('data:')) { e.preventDefault(); shell.openExternal(url); }
+    else if (name === 'chat' && url.includes('?classic=1')) { e.preventDefault(); setActive('code'); }
+  });
+  wc.on('before-input-event', (e, i) => {
+    if (i.type !== 'keyDown' || !i.control) return;
+    const k = i.key.toLowerCase();
+    if (k === '1' && !i.shift) setActive('chat');
+    else if (k === '2' && !i.shift) setActive('code');
+    else if (k === 'r') wc.reload();
+    else if (k === '=' || k === '+') wc.setZoomLevel(wc.getZoomLevel() + 0.5);
+    else if (k === '-') wc.setZoomLevel(wc.getZoomLevel() - 0.5);
+    else if (k === '0') wc.setZoomLevel(0);
+    else if (i.shift && k === 'i') wc.toggleDevTools();
+    else return;
+    e.preventDefault();
+  });
+}
+
+// The switch in each app's top bar (app/preload.js). Only our two pages may ask.
+ipcMain.on('lv:switch', (e, name) => {
+  if (Object.values(views).some(v => v.webContents === e.sender) && (name === 'chat' || name === 'code')) setActive(name);
+});
 
 // Housekeeping, hidden: starting Harness if it is down, the link watcher, updates. Runs at start and on every
 // open. Not `detached`: on Windows, PowerShell started detached from Electron exits 0 without running (tested).
@@ -97,7 +142,7 @@ const housekeeping = () => (Date.now() - lastHousekeeping > 60_000) && (lastHous
 const show = () => {
   startHidden = false;
   if (!win) return;
-  if (ready || starting) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
+  if (ready || starting) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); views[active]?.webContents.focus(); }
   housekeeping();
 };
 
@@ -106,56 +151,25 @@ app.on('second-instance', show); // a click on the icon while it runs (open or h
 app.on('before-quit', () => { quitting = true; });
 app.whenReady().then(() => {
   startHidden = process.argv.includes('--hidden'); // Windows login start: load in the background, show on first click
+  try { active = fs.readFileSync(lastAppFile(), 'utf8').trim() === 'code' ? 'code' : 'chat'; } catch {} // reopen where you left off
   // Start with Windows, hidden. (Not packaged, so electron.exe is told which app folder to run.)
   app.setLoginItemSettings({ openAtLogin: true, path: process.execPath, args: [__dirname, '--hidden'] });
   win = new BrowserWindow({
     width: 1400, height: 900, backgroundColor: '#000000', title: 'Leviticus Labs',
     icon: path.join(HARNESS, 'app.ico'), show: false, // shown by reveal() once the app has drawn
-    titleBarStyle: 'hidden', titleBarOverlay: { color: '#000000', symbolColor: '#d4d4d8', height: 40 },
-    webPreferences: { preload: path.join(__dirname, 'preload.js') },
+    titleBarStyle: 'hidden', titleBarOverlay: { color: '#000000', symbolColor: '#d4d4d8', height: 36 },
   });
+  win.on('resize', layout);
   win.on('close', e => { if (!quitting) { e.preventDefault(); win.hide(); } }); // X hides; Quit is in the tray
   tray = new Tray(path.join(HARNESS, 'app.ico'));
   tray.setToolTip('Leviticus Labs');
-  const switchView = () => { classic = !classic; win.loadURL(classic ? ORIGIN + '/' : APP); show(); buildTray(); };
-  const buildTray = () => tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Open Leviticus Labs', click: show },
-    { label: classic ? 'Back to Leviticus Labs' : 'Classic view', click: switchView }, { type: 'separator' }, { label: 'Quit', click: () => app.quit() }]));
-  buildTray();
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: 'Open Leviticus Labs', click: show },
+    { label: 'Chat', click: () => (setActive('chat'), show()) },
+    { label: 'Code', click: () => (setActive('code'), show()) },
+    { type: 'separator' }, { label: 'Quit', click: () => app.quit() },
+  ]));
   tray.on('click', show);
-  // A small log for when something goes wrong: %APPDATA%\leviticus-labs\app.log (page errors, failed loads).
-  const logFile = path.join(app.getPath('userData'), 'app.log');
-  const log = msg => require('node:fs').appendFile(logFile, `${new Date().toISOString()} ${msg}\n`, () => {});
-  win.webContents.on('console-message', e => { if (e.level === 'error' || e.level === 'warning') log(`page ${e.level}: ${e.message}`); });
-  win.webContents.on('did-fail-load', (e, code, desc, url) => log(`load failed ${code} ${desc} ${url.slice(0, 60)}`));
-  win.webContents.on('did-navigate', (e, url, code) => {
-    log(`navigated ${code} ${url.replace(/token=[\w-]+/, 'token=…').slice(0, 60)}`);
-    if (code === 404 || code >= 500) open(); // Harness mid-restart: back to the Starting screen until it is ready
-  });
-  win.webContents.on('render-process-gone', (e, d) => log(`page crashed: ${d.reason}`));
-  // Sign-in cookie expired or Harness was reinstalled: it answers 401, so sign in with the current link (once).
-  win.webContents.on('did-navigate', async (e, url, code) => {
-    if (code === 401 && !signingIn) { // never loops
-      signingIn = true;
-      await win.loadURL(await signInUrl()).catch(() => {});
-      if (!classic) await win.loadURL(APP).catch(() => {}); // our app sends a lost sign-in here; come back to it
-    }
-  });
-  // Links to anything but the app open in the normal browser.
-  win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
-  win.webContents.on('did-navigate', (e, url) => { if (url.includes('?classic=1')) { classic = true; buildTray(); } else if (url.startsWith(APP)) { classic = false; buildTray(); } });
-  win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith(ORIGIN) && !url.startsWith('data:')) { e.preventDefault(); shell.openExternal(url); } });
-  // Shortcuts the removed menu used to provide: reload, zoom, developer tools.
-  win.webContents.on('before-input-event', (e, i) => {
-    if (i.type !== 'keyDown' || !i.control) return;
-    const k = i.key.toLowerCase(), wc = win.webContents;
-    if (k === 'r') wc.reload();
-    else if (k === '=' || k === '+') wc.setZoomLevel(wc.getZoomLevel() + 0.5);
-    else if (k === '-') wc.setZoomLevel(wc.getZoomLevel() - 0.5);
-    else if (k === '0') wc.setZoomLevel(0);
-    else if (i.shift && k === 'i') wc.toggleDevTools();
-    else return;
-    e.preventDefault();
-  });
   open();
   housekeeping();
 });

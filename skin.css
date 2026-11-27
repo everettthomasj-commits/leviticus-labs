@@ -106,6 +106,11 @@ body[data-ds-dark-theme] [class*="hHd-Xa_newSession"]:is(button) { background: #
   cursor: pointer; -webkit-app-region: no-drag; app-region: no-drag;
 }
 #lv-project:hover, #lv-project[aria-expanded="true"] { background: rgba(255, 255, 255, 0.1); color: #fff; }
+/* Chat / Code switch (same look as in the Chat app). */
+#lv-apps { display: flex; gap: 2px; padding: 2px; margin-left: 12px; border-radius: 9px; background: rgba(255, 255, 255, 0.05); }
+#lv-apps button { -webkit-app-region: no-drag; app-region: no-drag; border: 0; background: none; color: #a1a1aa; font: 500 12px/1 'Poppins', system-ui, sans-serif; padding: 5px 12px; border-radius: 7px; cursor: pointer; transition: background 160ms, color 160ms; }
+#lv-apps button[aria-selected="true"] { background: rgba(255, 255, 255, 0.12); color: #fff; cursor: default; }
+#lv-apps button[aria-selected="false"]:hover { color: #fff; }
 #lv-project-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lv-caret { width: 6px; height: 6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); opacity: 0.7; }
 #lv-menu {

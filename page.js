@@ -87,6 +87,13 @@ const bar = h('div', { id: 'lv-bar' },
   h('span', { id: 'lv-logo', ariaHidden: 'true' }),
   h('button', { id: 'lv-project', type: 'button', ariaHasPopup: 'menu' }, h('span', { id: 'lv-project-name' }), h('span', { className: 'lv-caret', ariaHidden: 'true' })));
 const menu = h('div', { id: 'lv-menu', role: 'menu', hidden: true });
+// Chat / Code: this page is the Code app. The desktop window keeps the Chat app loaded beside it and switches
+// instantly (app/preload.js); in a plain browser, the Chat app's own page opens instead.
+const toChat = () => (window.leviticus?.switchTo ? window.leviticus.switchTo('chat') : (location.href = '/leviticus/index.html'));
+const apps = h('div', { id: 'lv-apps', role: 'tablist', ariaLabel: 'Apps' },
+  h('button', { type: 'button', role: 'tab', ariaSelected: 'false', title: 'Chat (Ctrl+1)', onclick: toChat }, 'Chat'),
+  h('button', { type: 'button', role: 'tab', ariaSelected: 'true' }, 'Code'));
+bar.insertBefore(apps, bar.querySelector('#lv-project'));
 
 // A chat in the menu: open it, or "⋯" for Delete chat, which needs a second click within 4s to go through.
 // Harness has no real delete ("sessions can be archived but never deleted"), so Delete archives the chat:
