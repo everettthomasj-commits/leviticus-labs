@@ -17,6 +17,7 @@ done
 # %LOCALAPPDATA%\LeviticusLabs\share-user-folder). Secrets and app data stay out of reach: each of these is
 # covered by an empty folder inside the container, as is any top-level folder named in blocked-repos.txt.
 pc=""
+set -- # key-file covers (below), passed to docker run as "$@"
 local_dir="$(cygpath -u "${LOCALAPPDATA:-$home/AppData/Local}")/LeviticusLabs"
 if [ -f "$local_dir/share-user-folder" ]; then
   pc="-v $(cygpath -w "$home"):/pc"
@@ -32,6 +33,23 @@ if [ -f "$local_dir/share-user-folder" ]; then
       done
     done
   fi
+  # Files holding keys inside projects (.env, .env.local, *.pem, secrets.json…): each is covered by an empty
+  # read-only file, so the agent sees nothing in them while the projects keep working on Windows. Found when the
+  # container is created: re-run this script to cover files added later. The agent's own folder (dsh-workspace)
+  # is left alone, since its projects need their .env files to run.
+  : > "$local_dir/empty-secret"
+  empty=$(cygpath -w "$local_dir/empty-secret")
+  set --
+  for f in $(cd "$home" && find . -maxdepth 7 \( -path ./AppData -o -path ./dsh-workspace -o -path './.*' -o -name node_modules \
+      -o -name .git -o -name .venv -o -name venv -o -iname '*veloclose*' -o -type l \) -prune -o -type f \
+      \( -name '.env' -o -name '.env.*' -o -name '*.pem' -o -name '*.key' -o -name '*.p12' -o -name '*.pfx' -o -name '.npmrc' \
+      -o -name '.netrc' -o -name '.pypirc' -o -name '.git-credentials' -o -name '.dev.vars' -o -iname '*credentials*.json' \
+      -o -iname '*service-account*.json' -o -name 'secrets.json' -o -name 'secrets.y*ml' \) -print 2>/dev/null \
+      | grep -v -E '\.(example|sample|template)$|cacert\.pem$' | sed 's#^\./##; s# #\x01#g'); do
+    f=$(printf '%s' "$f" | tr '\001' ' ') # paths with spaces travel through the loop with a placeholder
+    set -- "$@" --mount "type=bind,source=$empty,target=/pc/$f,readonly"
+  done
+  echo "Covering $(($# / 2)) key files from the agent."
 fi
 docker build -t leviticus-harness .
 docker rm -f deepseek-harness >/dev/null 2>&1 || true
@@ -40,7 +58,7 @@ docker run -d --name deepseek-harness --restart unless-stopped \
   -p 127.0.0.1:3080:3080 \
   -p 127.0.0.1:5100-5119:5100-5119 \
   -v dsh-home:/root/.dsh -v dsh-npm:/usr/local/lib/node_modules \
-  -v "$workspace:/workspace" $claude $pc \
+  -v "$workspace:/workspace" $claude $pc "$@" \
   -e NPM_CONFIG_PREFIX=/usr/local \
   -e BROWSER=/root/.dsh/bin/open-in-chrome \
   -w /workspace \
