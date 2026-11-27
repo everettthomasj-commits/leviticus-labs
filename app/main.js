@@ -128,6 +128,57 @@ function wire(wc, name) {
   });
 }
 
+// Tab autocomplete (both apps, via preload.js): after a short pause in typing, DeepSeek Flash predicts the next few
+// words. The call is made here so the OpenRouter key never reaches a page; it is read from the engine's credential
+// store once. About $0.00002 per prediction. Only one in flight: a newer request cancels the older one.
+let orKey = null, predicting = null;
+const openRouterKey = () => orKey ? Promise.resolve(orKey) : new Promise(resolve => execFile('docker',
+  ['exec', 'deepseek-harness', 'sh', '-c', "sed -n 's/^  OPENROUTER_API_KEY: *//p' /root/.dsh/.credentials.yaml"], { windowsHide: true },
+  (err, out) => resolve(orKey = String(out || '').trim().replace(/^['"]|['"]$/g, '') || null)));
+// The model repeats the last word as typed, then continues: whether that word is finished or not (and so whether a
+// space comes next) is then exact, instead of a guess.
+const COMPLETE = 'You autocomplete a message someone is typing to an AI assistant. Reply with ONLY this, on one line: '
+  + 'their last word exactly as typed (even if unfinished), immediately followed by how they would continue: finish that '
+  + 'word if it is unfinished, then the rest of their sentence, at most 10 more words, in their voice. '
+  + 'No quotes, no explanations. If you cannot guess well, reply with nothing.';
+/** Turn the model's "<last word><continuation>" into just the part to add after what's typed. Exported for the test. */
+const suffixOf = (text, reply) => {
+  const s = String(reply || '').split('\n')[0].replace(/^["'`]|["'`]$/g, '');
+  const last = (text.match(/\S+\s*$/) || [''])[0].trimEnd();
+  let add;
+  if (last && s.startsWith(last)) add = s.slice(last.length); // the usual case: exact join
+  else add = /\w$/.test(text) && /^\w/.test(s) ? ' ' + s : s; // the model skipped the repeat: assume a new word
+  if (/\s$/.test(text)) add = add.trimStart(); // they already typed the space
+  return add.trim() ? add.slice(0, 90) : '';
+};
+ipcMain.handle('lv:complete', async (e, text, context) => {
+  if (!Object.values(views).some(v => v.webContents === e.sender)) return '';
+  text = String(text || '').slice(-1500);
+  if (text.trim().length < 4) return '';
+  predicting?.abort();
+  const ctl = predicting = new AbortController();
+  const key = await openRouterKey();
+  if (!key || ctl.signal.aborted) return '';
+  try {
+    const r = await net.fetch('https://openrouter.ai/api/v1/chat/completions', {
+      method: 'POST', signal: ctl.signal,
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
+      body: JSON.stringify({
+        model: 'deepseek/deepseek-v4.1-flash', provider: { sort: 'price' }, reasoning: { enabled: false },
+        max_tokens: 24, temperature: 0.2,
+        messages: [
+          { role: 'system', content: COMPLETE },
+          ...(context ? [{ role: 'user', content: `For context, the assistant's last reply was:\n${String(context).slice(0, 800)}` }] : []),
+          { role: 'user', content: `Text typed so far:\n${text}\n\nIts last word as typed: "${(text.match(/\S+\s*$/) || [''])[0].trimEnd()}"` },
+        ],
+      }),
+    });
+    if (r.status === 401) orKey = null; // key changed in Settings: read it again next time
+    if (!r.ok) return '';
+    return suffixOf(text, (await r.json()).choices?.[0]?.message?.content);
+  } catch { return ''; }
+});
+
 // The switch in each app's top bar (app/preload.js). Only our two pages may ask.
 ipcMain.on('lv:switch', (e, name) => {
   if (Object.values(views).some(v => v.webContents === e.sender) && (name === 'chat' || name === 'code')) setActive(name);

@@ -220,6 +220,20 @@ setInterval(liveStep, 1000);
 // 6. Suggested next step, as in Claude Code: the agent ends a reply with <!-- next: … --> when there is an obvious
 // next message (AGENTS.md). Harness shows that line as text: hide it, put the suggestion in the empty message
 // box's placeholder, and let Tab type it in (through beforeinput, the only way Harness's editor accepts text).
+// Type text into Harness's editor at the caret. It takes beforeinput when it owns the selection; when it ignores
+// that (it does after normal typing), execCommand inserts at the caret and the editor picks the change up.
+const typeInto = (box, text) => {
+  box.focus();
+  // Re-place the caret at the end (where it already is): the editor then trusts the selection and takes the text.
+  const end = document.createRange();
+  end.selectNodeContents(box);
+  end.collapse(false);
+  getSelection().removeAllRanges();
+  getSelection().addRange(end);
+  const ev = new InputEvent('beforeinput', { inputType: 'insertText', data: text, bubbles: true, cancelable: true });
+  box.dispatchEvent(ev);
+  if (!ev.defaultPrevented) document.execCommand('insertText', false, text);
+};
 const NEXT = /<!--\s*next:\s*([\s\S]*?)\s*-->\s*$/i;
 let suggestion = '', lastReply = null;
 const running = () => !!document.querySelector('[data-chat-running]');
@@ -254,14 +268,62 @@ addEventListener('keydown', e => {
   const box = e.target.closest?.('[data-composer-input]');
   if (!box || box.textContent.trim()) return;
   e.preventDefault(); e.stopImmediatePropagation();
-  box.dispatchEvent(new InputEvent('beforeinput', { inputType: 'insertText', data: suggestion, bubbles: true, cancelable: true }));
+  typeInto(box, suggestion);
 }, true);
+
+// 7. Tab autocomplete: after a short pause in typing, the desktop window (app/preload.js) predicts the rest of the
+// sentence; it shows grey right after the caret and Tab types it in. Only with the caret at the end of the text.
+const predictEl = h('span', { id: 'lv-predict', hidden: true });
+let prediction = '', predictTimer = 0, predictFor = '';
+const caretAtEnd = box => {
+  const sel = getSelection();
+  if (!sel.rangeCount || !sel.isCollapsed || !box.contains(sel.focusNode)) return false;
+  const rest = document.createRange();
+  rest.selectNodeContents(box);
+  rest.setStart(sel.focusNode, sel.focusOffset);
+  return !rest.toString().replace(/\n$/, '').length;
+};
+const hidePrediction = () => { prediction = ''; predictEl.hidden = true; };
+const showPrediction = box => {
+  let rect = getSelection().getRangeAt(0).getBoundingClientRect();
+  if (!rect.height) rect = box.getBoundingClientRect();
+  const cs = getComputedStyle(box);
+  Object.assign(predictEl.style, { left: `${rect.right}px`, top: `${rect.top}px`, font: cs.font, lineHeight: cs.lineHeight });
+  predictEl.textContent = prediction;
+  predictEl.hidden = false;
+};
+document.addEventListener('input', e => {
+  const box = e.target.closest?.('[data-composer-input]');
+  if (!box) return;
+  hidePrediction();
+  clearTimeout(predictTimer);
+  if (!window.leviticus?.complete) return;
+  predictTimer = setTimeout(async () => {
+    const text = box.innerText.replace(/\n$/, '');
+    if (text.trim().length < 4 || text.startsWith('/') || !caretAtEnd(box)) return;
+    const replies = document.querySelectorAll('[class*="_markdown_"]');
+    predictFor = text;
+    const next = await window.leviticus.complete(text, replies[replies.length - 1]?.innerText.slice(-800));
+    if (next && predictFor === text && box.innerText.replace(/\n$/, '') === text && caretAtEnd(box)) { prediction = next; showPrediction(box); }
+  }, 450);
+}, true);
+addEventListener('keydown', e => {
+  if (!prediction) return;
+  const box = e.target.closest?.('[data-composer-input]');
+  if (e.key === 'Tab' && !e.shiftKey && box) {
+    e.preventDefault(); e.stopImmediatePropagation();
+    const text = prediction;
+    hidePrediction();
+    typeInto(box, text);
+  } else if (!['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) hidePrediction();
+}, true);
+document.addEventListener('focusout', e => { if (e.target.closest?.('[data-composer-input]')) hidePrediction(); }, true); // only the message box losing focus
 
 let queued = false;
 const mountBar = () => {
   if (queued) return; // the chat streams many DOM changes; refresh at most once per frame
   queued = true;
-  requestAnimationFrame(() => { queued = false; if (!bar.isConnected) document.body.append(bar, menu); showProject(); tidyModelPicker(); relabel(); liveStep(); nextStep(); });
+  requestAnimationFrame(() => { queued = false; if (!bar.isConnected) document.body.append(bar, menu); if (!predictEl.isConnected) document.body.append(predictEl); showProject(); tidyModelPicker(); relabel(); liveStep(); nextStep(); });
 };
 new MutationObserver(mountBar).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-selected'] });
 if (document.body) mountBar(); else addEventListener('DOMContentLoaded', mountBar);
