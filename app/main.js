@@ -2,7 +2,9 @@
 // with Windows' own minimize/maximize/close drawn over the page's top bar. No browser frame, no address text.
 // Kept loaded for instant opens: X hides the window instead of quitting, a click brings it straight back,
 // it starts hidden at Windows login, and the tray icon has Open / Quit.
-const { app, BrowserWindow, Menu, Tray, shell, nativeTheme, net } = require('electron');
+const { app, BrowserWindow, Menu, Tray, shell, nativeTheme, net, ipcMain } = require('electron');
+const fsp = require('node:fs/promises');
+const os = require('node:os');
 const { execFile, spawn } = require('node:child_process');
 const path = require('node:path');
 
@@ -28,6 +30,36 @@ const harnessUp = () => net.fetch(ORIGIN, { redirect: 'manual' }).then(r => [200
 // Sign-in link: Harness issues a new token each time it starts; the cookie it sets lasts a year.
 const signInUrl = () => new Promise(resolve => execFile('docker', ['logs', '--tail', '200', 'deepseek-harness'], { windowsHide: true },
   (err, out, errOut) => { const t = String(out) + String(errOut); resolve(ORIGIN + '/' + (t.match(/\?token=[\w-]+/g)?.at(-1) ?? '')); }));
+
+// Project files for the app's Code space (preload.js). Only inside the shared workspace folder (the container's
+// /workspace), and only for our own app's page.
+const ROOT = path.join(os.homedir(), 'dsh-workspace');
+const HIDE = new Set(['node_modules', 'dist', 'build', '.next', '__pycache__', '.venv', 'venv']);
+const inside = rel => {
+  const p = path.resolve(ROOT, String(rel || '').replace(/^[/\\]+/, ''));
+  if (p !== ROOT && !p.startsWith(ROOT + path.sep)) throw new Error('Outside the workspace');
+  return p;
+};
+const handle = (name, fn) => ipcMain.handle(name, (e, ...args) => {
+  if (!String(e.senderFrame?.url).startsWith(ORIGIN + '/leviticus/')) throw new Error('Not allowed');
+  return fn(...args);
+});
+handle('lv:list', async dir => (await fsp.readdir(inside(dir), { withFileTypes: true }))
+  .filter(d => !d.name.startsWith('.') && !HIDE.has(d.name))
+  .map(d => ({ name: d.name, dir: d.isDirectory() }))
+  .sort((a, b) => Number(b.dir) - Number(a.dir) || a.name.localeCompare(b.name)));
+handle('lv:read', async file => {
+  const p = inside(file), st = await fsp.stat(p);
+  if (st.size > 2_000_000) return { text: null, mtime: st.mtimeMs, reason: 'This file is too large to open here.' };
+  const buf = await fsp.readFile(p);
+  if (buf.includes(0)) return { text: null, mtime: st.mtimeMs, reason: 'This is not a text file.' };
+  return { text: buf.toString('utf8'), mtime: st.mtimeMs };
+});
+handle('lv:write', async (file, text) => { const p = inside(file); await fsp.writeFile(p, String(text), 'utf8'); return (await fsp.stat(p)).mtimeMs; });
+handle('lv:mtime', async file => (await fsp.stat(inside(file)).catch(() => null))?.mtimeMs ?? null);
+// Servers the agent runs (ports 5100-5119). Docker accepts every published port, so ask over HTTP, not TCP.
+handle('lv:ports', async () => (await Promise.all(Array.from({ length: 20 }, (_, i) => 5100 + i).map(port =>
+  net.fetch(`http://localhost:${port}/`, { signal: AbortSignal.timeout(1200) }).then(() => port, () => null)))).filter(Boolean));
 
 let win, signingIn = false, startHidden = false, ready = false, starting = false;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -79,7 +111,8 @@ app.whenReady().then(() => {
   win = new BrowserWindow({
     width: 1400, height: 900, backgroundColor: '#000000', title: 'Leviticus Labs',
     icon: path.join(HARNESS, 'app.ico'), show: false, // shown by reveal() once the app has drawn
-    titleBarStyle: 'hidden', titleBarOverlay: { color: '#000000', symbolColor: '#d4d4d8', height: 36 },
+    titleBarStyle: 'hidden', titleBarOverlay: { color: '#000000', symbolColor: '#d4d4d8', height: 40 },
+    webPreferences: { preload: path.join(__dirname, 'preload.js') },
   });
   win.on('close', e => { if (!quitting) { e.preventDefault(); win.hide(); } }); // X hides; Quit is in the tray
   tray = new Tray(path.join(HARNESS, 'app.ico'));
