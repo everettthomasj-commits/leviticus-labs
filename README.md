@@ -16,7 +16,9 @@ Then, in the app: **project name (top) → Settings → Models** and paste an **
 
 ## What you get
 
-- **Its own app:** a calm chat built for Leviticus Labs (source in the main repo's `builds/leviticus-app`, built into `ui/`). One column, three pills (agent, mode, model), typing dots while it works, the reply whole when done, steps folded under "Worked for …". Ctrl+N new chat, Ctrl+K projects and chats, Esc stops. Harness's original interface is still there: tray icon → **Classic view** (plugins, automation).
+- **Its own app:** a calm chat built for Leviticus Labs (source in the main repo's `builds/leviticus-app`, built into `ui/`). A slim rail of projects and chats (Ctrl+B), three pills (agent, mode, model), typing dots while it works, then the reply writes itself out, with which model answered and what it cost underneath. Ctrl+N new chat, Ctrl+K search chats, Esc stops. The engine's built-in view (plugins, automation) is in Settings and the tray.
+- **Every model, curated on top:** the picker pins Auto, DeepSeek Flash, Kimi, Qwen, GLM, then Opus/GPT/Fable, and searches all of OpenRouter's models with a price per message; picking one adds it.
+- **Spend you can see:** today's spend against your daily cap in the rail and under the message box (the relay records each request's real cost and model).
 
 - **Chat-style loading:** a typing indicator while it works; the reply appears whole when done (steps stay folded under "Completed in …").
 - **Instant window:** stays loaded in the background; X hides it, the tray icon has Quit.

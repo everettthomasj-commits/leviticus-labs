@@ -9,6 +9,7 @@ cd "$(dirname "$0")"
 C=deepseek-harness
 D=/usr/local/lib/node_modules/@deepseek-ai/dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist
 P=/root/.dsh/profiles/web/cordis.patch.yml
+docker exec "$C" sh -c "[ -f $P ] && cp $P $P.prev || true" # a copy of the settings as they were before this run
 
 docker cp skin.css "$C:$D/leviticus.css"
 docker cp mark.png "$C:$D/leviticus-mark.png"
