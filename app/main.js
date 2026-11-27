@@ -5,7 +5,7 @@
 // the other instantly, each keeping its place. Windows' own minimize/maximize/close sit over the top bar.
 // Kept loaded for instant opens: X hides the window, a click brings it straight back, it starts hidden at Windows
 // login, and the tray icon has Open / Quit.
-const { app, BrowserWindow, WebContentsView, Menu, Tray, shell, nativeTheme, net, ipcMain } = require('electron');
+const { app, BrowserWindow, WebContentsView, Menu, Tray, shell, nativeTheme, net, ipcMain, screen } = require('electron');
 const { execFile, spawn } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -146,6 +146,13 @@ const show = () => {
   housekeeping();
 };
 
+// Fit the screen it opens on (1400x900 at most, never taller or wider than the work area), centred.
+const fitScreen = () => {
+  const wa = screen.getPrimaryDisplay().workArea;
+  const width = Math.min(1400, wa.width - 48), height = Math.min(900, wa.height - 48);
+  return { width, height, x: wa.x + Math.round((wa.width - width) / 2), y: wa.y + Math.round((wa.height - height) / 2) };
+};
+
 let quitting = false, tray;
 app.on('second-instance', show); // a click on the icon while it runs (open or hidden)
 app.on('before-quit', () => { quitting = true; });
@@ -155,7 +162,7 @@ app.whenReady().then(() => {
   // Start with Windows, hidden. (Not packaged, so electron.exe is told which app folder to run.)
   app.setLoginItemSettings({ openAtLogin: true, path: process.execPath, args: [__dirname, '--hidden'] });
   win = new BrowserWindow({
-    width: 1400, height: 900, backgroundColor: '#000000', title: 'Leviticus Labs',
+    ...fitScreen(), minWidth: 900, minHeight: 600, backgroundColor: '#000000', title: 'Leviticus Labs',
     icon: path.join(HARNESS, 'app.ico'), show: false, // shown by reveal() once the app has drawn
     titleBarStyle: 'hidden', titleBarOverlay: { color: '#000000', symbolColor: '#d4d4d8', height: 36 },
   });

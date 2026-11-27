@@ -85,6 +85,7 @@ const clickLabel = label => document.querySelector(`[class*="sidebarCol"] button
 
 const bar = h('div', { id: 'lv-bar' },
   h('span', { id: 'lv-logo', ariaHidden: 'true' }),
+  h('span', { id: 'lv-brand' }, 'Leviticus ', h('em', {}, 'Labs')),
   h('button', { id: 'lv-project', type: 'button', ariaHasPopup: 'menu' }, h('span', { id: 'lv-project-name' }), h('span', { className: 'lv-caret', ariaHidden: 'true' })));
 const menu = h('div', { id: 'lv-menu', role: 'menu', hidden: true });
 // Chat / Code: this page is the Code app. The desktop window keeps the Chat app loaded beside it and switches
@@ -161,13 +162,60 @@ const showProject = () => {
 // 5. Model picker: model names only ("Opus 5.5", not "Anthropic: Claude Opus 5.5"). The pill shows just the
 // model (skin.css); clicking it opens Model and Effort. The label's text node is edited in place (not
 // replaced), so Harness can still update it later.
-const shortModelName = s => s.replace(/^[^:]{1,30}:\s*/, '').replace(/^Claude\s+/, '');
+// OpenRouter's Auto is shown as "Best value" (the permission mode is called Auto).
+const shortModelName = s => (s.trim() === 'Auto' ? 'Best value' : s.replace(/^[^:]{1,30}:\s*/, '').replace(/^Claude\s+/, ''));
 const tidyModelPicker = () => {
   for (const label of document.querySelectorAll('[data-slot="conversation.input.model.label"]')) {
     const text = label.firstChild;
     if (text?.nodeType === Node.TEXT_NODE && shortModelName(text.nodeValue) !== text.nodeValue) text.nodeValue = shortModelName(text.nodeValue);
   }
+  for (const item of document.querySelectorAll('[role="menu"] [data-model-id="openrouter/auto"]')) {
+    const walk = document.createTreeWalker(item, NodeFilter.SHOW_TEXT);
+    for (let n; (n = walk.nextNode());) if (n.nodeValue.trim() === 'Auto') n.nodeValue = 'Best value';
+  }
 };
+
+// 5b. Leviticus wording instead of the engine's, in place (text nodes only, so the engine can still update them).
+// The engine's own hidden sidebar is left alone: the project menu reads names from it.
+const WORDS = new Map([
+  ['Standard mode', 'Code'], ['Default workspace', 'Home'], ['default-workspace', 'Home'],
+  ['API key is invalid', 'Model sign-in problem: check your key in Settings'],
+]);
+const relabel = () => {
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n; (n = walk.nextNode());) {
+    const v = n.nodeValue;
+    if (v.length > 40 || !v.trim()) continue;
+    const t = v.trim();
+    let to = WORDS.get(t);
+    if (!to && t === 'Completed in' && n.parentElement?.closest('[data-turn-process]')) to = 'Worked for';
+    if (to && !n.parentElement?.closest('[class*="sidebarCol"]')) n.nodeValue = v.replace(t, to);
+  }
+  // Failure text: drop the HTTP status the engine puts in front ("402 Daily spending cap…").
+  for (const el of document.querySelectorAll('[class*="turnErrorMessage"]')) {
+    const n = el.firstChild;
+    if (n?.nodeType === Node.TEXT_NODE && /^\d{3}:?\s/.test(n.nodeValue)) n.nodeValue = n.nodeValue.replace(/^\d{3}:?\s+/, '');
+  }
+};
+
+// 5c. Live line: under the dots (skin.css hides the steps while a reply runs), say what it is doing now and for how long.
+const startedAt = new WeakMap();
+const liveStep = () => {
+  const run = document.querySelector('[data-chat-running]');
+  if (!run) return;
+  if (!startedAt.has(run)) startedAt.set(run, Date.now());
+  let step = 'Thinking';
+  // The newest step's own title ("Running Bash · wait a moment", "Analyzing the request · …"), skipping context-only rows.
+  for (let el = run.previousElementSibling; el && el.getAttribute('data-chat-flow-kind') !== 'user'; el = el.previousElementSibling) {
+    const title = [...el.querySelectorAll('button[aria-expanded][data-process-activity]')].filter(b => b.dataset.processActivity !== 'context').at(-1);
+    const t = (title?.innerText ?? (el.getAttribute('data-chat-flow-kind') === 'assistant-step' ? el.innerText : '')).replace(/\s+/g, ' ').trim();
+    if (t) { step = t.length > 70 ? t.slice(0, 69).trimEnd() + '…' : t; break; }
+  }
+  const s = Math.round((Date.now() - startedAt.get(run)) / 1000);
+  const line = s >= 2 ? `${step} · ${s < 60 ? s + 's' : Math.floor(s / 60) + 'm ' + (s % 60) + 's'}` : step;
+  if (run.dataset.lvStep !== line) run.dataset.lvStep = line;
+};
+setInterval(liveStep, 1000);
 
 // 6. Suggested next step, as in Claude Code: the agent ends a reply with <!-- next: … --> when there is an obvious
 // next message (AGENTS.md). Harness shows that line as text: hide it, put the suggestion in the empty message
@@ -213,7 +261,7 @@ let queued = false;
 const mountBar = () => {
   if (queued) return; // the chat streams many DOM changes; refresh at most once per frame
   queued = true;
-  requestAnimationFrame(() => { queued = false; if (!bar.isConnected) document.body.append(bar, menu); showProject(); tidyModelPicker(); nextStep(); });
+  requestAnimationFrame(() => { queued = false; if (!bar.isConnected) document.body.append(bar, menu); showProject(); tidyModelPicker(); relabel(); liveStep(); nextStep(); });
 };
 new MutationObserver(mountBar).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-selected'] });
 if (document.body) mountBar(); else addEventListener('DOMContentLoaded', mountBar);

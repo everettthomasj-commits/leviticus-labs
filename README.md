@@ -16,6 +16,8 @@ Then, in the app: **project name (top) → Settings → Models** and paste an **
 
 ## What you get
 
+- **While it works:** calm dots with one live line underneath ("Running · tests · 12s") in both apps.
+- **Chat basics:** copy a reply, edit & resend a message (continues in a branch, the original stays), paste or drop images.
 - **Two apps in one window:** **Chat**, a calm chatbot of our own (source in the main repo's `builds/leviticus-app`, built into `ui/`): a rail of chats (Ctrl+B), model picker, typing dots then the reply writes itself out with which model answered and what it cost. **Code**, the full coding interface (Harness's own, with the Leviticus look). Both stay loaded; the Chat / Code switch in each top bar (or Ctrl+1 / Ctrl+2) flips between them instantly, each keeping its place.
 - **Every model, curated on top:** the picker pins Auto, DeepSeek Flash, Kimi, Qwen, GLM, then Opus/GPT/Fable, and searches all of OpenRouter's models with a price per message; picking one adds it.
 - **Spend you can see:** today's spend against your daily cap in the rail and under the message box (the relay records each request's real cost and model).

@@ -221,3 +221,15 @@ button[class*="_7KE1Ra_trigger"]:hover, button[class*="_7KE1Ra_trigger"][aria-ex
 
 /* Suggested next step in the empty message box (page.js); Tab takes it. */
 [data-composer-placeholder].lv-next::after { content: 'Tab'; margin-left: 10px; padding: 1px 6px; border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 5px; font: 500 10.5px 'Geist Mono', ui-monospace, monospace; color: #71717a; vertical-align: 1px; }
+
+/* Live line under the dots while a reply runs (page.js writes data-lv-step). */
+[data-chat-running] { flex-direction: column !important; align-items: flex-start !important; }
+[data-chat-running]::after { content: attr(data-lv-step); display: block; margin: -6px 0 6px 14px; font: 400 12.5px/1.4 'Poppins', system-ui, sans-serif; color: #a1a1aa; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+
+/* Engine details that mean nothing to a person: the failure code chip, and steps that only injected context. */
+[class*="turnErrorCode"] { display: none !important; }
+[data-chat-flow-key]:has([data-process-activity="context"]):not(:has([data-process-activity]:not([data-process-activity="context"]))) { display: none !important; }
+
+/* Wordmark beside the logo, as in the Chat app. */
+#lv-brand { margin-left: 10px; font: 500 13px/1 'Poppins', system-ui, sans-serif; letter-spacing: -0.01em; color: #fff; white-space: nowrap; }
+#lv-brand em { font-family: 'Source Serif 4', Georgia, serif; font-style: italic; font-weight: 400; color: #d4d4d8; }
