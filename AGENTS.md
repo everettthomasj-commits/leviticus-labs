@@ -28,6 +28,18 @@ Their GitHub works through the `github` command. The key stays on their PC, and 
 - `github list` shows their repos; `github clone <repo>` copies one into /workspace/<repo> to work on it.
 - Never commit keys, passwords or `.env` files: put them in `.gitignore` first.
 
+## The user's PC: /pc
+If `/pc` exists, it is the user's whole Windows user folder (`C:\Users\<name>`): Documents, Downloads, their projects (Desktop and Documents are often under `/pc/OneDrive/`). You can read and write there. A Windows path like `C:\Users\<name>\Documents\notes.txt` is `/pc/Documents/notes.txt` here; say paths to the user in their Windows form.
+- Some folders are deliberately empty here (keys, app data, private company code). Don't try to get around that, and never ask for what's in them.
+- Never open, print or copy `.env` files, keys, tokens or passwords you come across: everything you read is sent to the model provider.
+- Ask before deleting or overwriting anything outside `/workspace` that you didn't create in this chat.
+- New projects still go in `/workspace` (that's what `github push` and the preview ports work with).
+
+## Suggest the obvious next step
+When there is one obvious next message the user is likely to send next (for example "Run the tests", "Deploy it", "Yes, go ahead", "Now add a login page"), end your reply with this as its very last line:
+`<!-- next: Run the tests -->`
+Short, in the user's own voice, as they would type it. The app hides the line and offers it in the message box; the user presses Tab to take it. Leave it out when there's no clear next step, and never use it to ask a question.
+
 ## Tools you have here
 Skills may have been written for Windows; in this container use these instead:
 - Video: `eyes`, `yt-dlp`, `ffmpeg`. Remotion and HyperFrames run through `npx`.

@@ -13,14 +13,34 @@ claude=""
 for d in skills plugins; do
   [ -d "$home/.claude/$d" ] && claude="$claude -v $(cygpath -w "$home/.claude/$d"):/claude/$d:ro"
 done
+# The whole Windows user folder at /pc, only if this PC opted in (an empty file
+# %LOCALAPPDATA%\LeviticusLabs\share-user-folder). Secrets and app data stay out of reach: each of these is
+# covered by an empty folder inside the container, as is any top-level folder named in blocked-repos.txt.
+pc=""
+local_dir="$(cygpath -u "${LOCALAPPDATA:-$home/AppData/Local}")/LeviticusLabs"
+if [ -f "$local_dir/share-user-folder" ]; then
+  pc="-v $(cygpath -w "$home"):/pc"
+  for d in .ssh .aws .azure .gnupg .docker .config .claude .kube AppData; do
+    [ -e "$home/$d" ] && pc="$pc --mount type=tmpfs,destination=/pc/$d"
+  done
+  if [ -f "$local_dir/blocked-repos.txt" ]; then
+    for word in $(tr -d '\r' < "$local_dir/blocked-repos.txt"); do
+      for f in "$home"/*; do
+        n=$(basename "$f")
+        case "$n" in *" "*) continue ;; esac # (none of the blocked folders have spaces; keeps the option list simple)
+        echo "$n" | grep -qi -- "$word" && [ -d "$f" ] && pc="$pc --mount type=tmpfs,destination=/pc/$n"
+      done
+    done
+  fi
+fi
 docker build -t leviticus-harness .
 docker rm -f deepseek-harness >/dev/null 2>&1 || true
-# shellcheck disable=SC2086 # $claude is a list of -v options
+# shellcheck disable=SC2086 # $claude and $pc are lists of -v / --mount options
 docker run -d --name deepseek-harness --restart unless-stopped \
   -p 127.0.0.1:3080:3080 \
   -p 127.0.0.1:5100-5119:5100-5119 \
   -v dsh-home:/root/.dsh -v dsh-npm:/usr/local/lib/node_modules \
-  -v "$workspace:/workspace" $claude \
+  -v "$workspace:/workspace" $claude $pc \
   -e NPM_CONFIG_PREFIX=/usr/local \
   -e BROWSER=/root/.dsh/bin/open-in-chrome \
   -w /workspace \

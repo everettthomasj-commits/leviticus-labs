@@ -169,11 +169,51 @@ const tidyModelPicker = () => {
   }
 };
 
+// 6. Suggested next step, as in Claude Code: the agent ends a reply with <!-- next: … --> when there is an obvious
+// next message (AGENTS.md). Harness shows that line as text: hide it, put the suggestion in the empty message
+// box's placeholder, and let Tab type it in (through beforeinput, the only way Harness's editor accepts text).
+const NEXT = /<!--\s*next:\s*([\s\S]*?)\s*-->\s*$/i;
+let suggestion = '', lastReply = null;
+const running = () => !!document.querySelector('[data-chat-running]');
+const nextStep = () => {
+  const replies = document.querySelectorAll('[class*="_markdown_"]');
+  const latest = replies[replies.length - 1] ?? null;
+  let found = '';
+  for (const md of replies) {
+    const walk = document.createTreeWalker(md, NodeFilter.SHOW_TEXT);
+    for (let n; (n = walk.nextNode());) {
+      if (!n.nodeValue.includes('<!--')) continue;
+      const m = NEXT.exec(n.nodeValue);
+      if (!m) continue;
+      if (md === latest) found = m[1].trim();
+      n.nodeValue = n.nodeValue.replace(NEXT, '');
+      const p = n.parentElement;
+      if (p && p !== md && !p.textContent.trim()) p.style.display = 'none';
+    }
+  }
+  // A new reply replaces the suggestion (with its own, or none); the same reply keeps it once its marker is hidden.
+  if (latest !== lastReply) { lastReply = latest; suggestion = found; } else if (found) suggestion = found;
+  const ph = document.querySelector('[data-composer-placeholder="true"]');
+  if (!ph) return;
+  ph.dataset.lvOriginal ??= ph.textContent;
+  const show = !!suggestion && !running();
+  const want = show ? suggestion : ph.dataset.lvOriginal;
+  if (ph.textContent !== want) ph.textContent = want;
+  ph.classList.toggle('lv-next', show);
+};
+addEventListener('keydown', e => {
+  if (e.key !== 'Tab' || e.shiftKey || !suggestion || running()) return;
+  const box = e.target.closest?.('[data-composer-input]');
+  if (!box || box.textContent.trim()) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  box.dispatchEvent(new InputEvent('beforeinput', { inputType: 'insertText', data: suggestion, bubbles: true, cancelable: true }));
+}, true);
+
 let queued = false;
 const mountBar = () => {
   if (queued) return; // the chat streams many DOM changes; refresh at most once per frame
   queued = true;
-  requestAnimationFrame(() => { queued = false; if (!bar.isConnected) document.body.append(bar, menu); showProject(); tidyModelPicker(); });
+  requestAnimationFrame(() => { queued = false; if (!bar.isConnected) document.body.append(bar, menu); showProject(); tidyModelPicker(); nextStep(); });
 };
 new MutationObserver(mountBar).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-selected'] });
 if (document.body) mountBar(); else addEventListener('DOMContentLoaded', mountBar);

@@ -70,6 +70,11 @@ changed="$changed$(docker exec "$C" sh -c "
 # and open-in-chrome (/workspace/.open-in-chrome) live at its root and would otherwise ask for full access.
 changed="$changed$(docker exec "$C" sh -c "
   grep -q 'id: sandbox-policy' $P || { printf '%s\n' '- id: sandbox-policy' '  name: \"@deepseek-ai/dsh-sandbox-policy\"' '  config:' '    additionalWritableRoots: [/workspace]' >> $P; echo sandbox; }")"
+# This PC shares its user folder (container.sh mounts it at /pc): the agent may write there too, without asking.
+if [ -f "$(cygpath -u "${LOCALAPPDATA:-$HOME/AppData/Local}")/LeviticusLabs/share-user-folder" ]; then
+  changed="$changed$(docker exec "$C" sh -c "
+    grep -q 'additionalWritableRoots:.*/pc' $P || { sed -i 's#additionalWritableRoots: \[ */workspace *\]#additionalWritableRoots: [/workspace, /pc]#' $P; grep -q 'additionalWritableRoots:.*/pc' $P && echo pc-folder; }")"
+fi
 
 # OpenRouter (one key, every company's models): the best current model per lab, not every version, plus
 # OpenRouter's Auto (it picks a model per message). The key itself goes in Settings > Models
